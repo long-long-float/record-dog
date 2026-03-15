@@ -22,8 +22,8 @@ struct ProcessSearchItem {
     executable_path: String,
 }
 
-fn find_matching_process_executable_path(query: &str) -> Option<String> {
-    let normalized = query.trim().to_lowercase();
+fn find_matching_process_executable_path(exe_path: &str) -> Option<String> {
+    let normalized = exe_path.trim().to_lowercase();
 
     if normalized.is_empty() {
         return None;
@@ -33,9 +33,8 @@ fn find_matching_process_executable_path(query: &str) -> Option<String> {
     let _ = system.refresh_processes(ProcessesToUpdate::All, true);
 
     for process in system.processes().values() {
-        let name = process.name().to_string_lossy().to_string();
-        if name.to_lowercase().contains(&normalized) {
-            if let Some(path) = process.exe() {
+        if let Some(path) = process.exe() {
+            if path.to_string_lossy().to_lowercase() == normalized {
                 return Some(path.to_string_lossy().to_string());
             }
         }

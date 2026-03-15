@@ -1,4 +1,4 @@
-import { Clock3, List, Settings } from "lucide-react";
+import { Clock3, Database, List, Settings } from "lucide-react";
 import { NavLink } from "react-router";
 import {
   Sidebar,
@@ -23,6 +23,11 @@ const menuItems = [
     label: "記録一覧",
     to: "/records",
     icon: List,
+  },
+  {
+    label: "プロセス設定一覧",
+    to: "/process-configs",
+    icon: Database,
   },
   {
     label: "オプション",

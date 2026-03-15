@@ -9,6 +9,11 @@ export type ProcessConfig = {
   searchText: string;
 };
 
+export type ProcessConfigListItem = {
+  id: number;
+  searchText: string;
+};
+
 export type AppSettings = {
   autoStartEnabled: boolean;
   autoTrackEnabled: boolean;
