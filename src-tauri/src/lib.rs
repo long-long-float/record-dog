@@ -12,10 +12,17 @@ struct AutoPunchDecision {
 #[serde(rename_all = "snake_case")]
 struct ProcessSearchResult {
     query: String,
-    process_names: Vec<String>,
+    processes: Vec<ProcessSearchItem>,
 }
 
-fn find_matching_process_name(query: &str) -> Option<String> {
+#[derive(serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+struct ProcessSearchItem {
+    process_name: String,
+    executable_path: String,
+}
+
+fn find_matching_process_executable_path(query: &str) -> Option<String> {
     let normalized = query.trim().to_lowercase();
 
     if normalized.is_empty() {
@@ -28,14 +35,16 @@ fn find_matching_process_name(query: &str) -> Option<String> {
     for process in system.processes().values() {
         let name = process.name().to_string_lossy().to_string();
         if name.to_lowercase().contains(&normalized) {
-            return Some(name);
+            if let Some(path) = process.exe() {
+                return Some(path.to_string_lossy().to_string());
+            }
         }
     }
 
     None
 }
 
-fn find_process_names(query: &str) -> Vec<String> {
+fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
     let normalized = query.trim().to_lowercase();
 
     if normalized.is_empty() {
@@ -49,9 +58,12 @@ fn find_process_names(query: &str) -> Vec<String> {
         .processes()
         .values()
         .filter_map(|process| {
-            let name = process.name().to_string_lossy().to_string();
-            if name.to_lowercase().contains(&normalized) {
-                Some(name)
+            let process_name = process.name().to_string_lossy().to_string();
+            if process_name.to_lowercase().contains(&normalized) {
+                process.exe().map(|path| ProcessSearchItem {
+                    process_name,
+                    executable_path: path.to_string_lossy().to_string(),
+                })
             } else {
                 None
             }
@@ -62,7 +74,7 @@ fn find_process_names(query: &str) -> Vec<String> {
 #[tauri::command]
 #[allow(non_snake_case)]
 fn detect_auto_punch_action(query: &str, hasActiveRecord: bool) -> AutoPunchDecision {
-    let matched = find_matching_process_name(query);
+    let matched = find_matching_process_executable_path(query);
 
     if matched.is_some() && !hasActiveRecord {
         return AutoPunchDecision {
@@ -90,7 +102,7 @@ fn search_processes(query: &str) -> ProcessSearchResult {
 
     ProcessSearchResult {
         query: trimmed.to_string(),
-        process_names: find_process_names(trimmed),
+        processes: find_processes(trimmed),
     }
 }
 

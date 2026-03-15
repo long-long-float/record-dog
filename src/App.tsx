@@ -27,7 +27,10 @@ type AutoPunchDecision = {
 
 type ProcessSearchResult = {
   query: string;
-  process_names: string[];
+  processes: {
+    process_name: string;
+    executable_path: string;
+  }[];
 };
 
 function formatDuration(seconds: number): string {
@@ -61,10 +64,11 @@ export default function App() {
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [configStatus, setConfigStatus] = useState<string | null>(null);
-  const [processTestLoading, setProcessTestLoading] = useState(false);
-  const [processTestError, setProcessTestError] = useState<string | null>(null);
-  const [processTestResult, setProcessTestResult] =
+  const [processSearchLoading, setProcessSearchLoading] = useState(false);
+  const [processSearchError, setProcessSearchError] = useState<string | null>(
+    null,
+  );
+  const [processSearchResult, setProcessSearchResult] =
     useState<ProcessSearchResult | null>(null);
 
   const descriptionRef = useRef(description);
@@ -211,51 +215,41 @@ export default function App() {
     }
   };
 
-  const handleSaveProcessConfig = async () => {
-    try {
-      setError(null);
-      await saveProcessConfig({
-        searchText: processSearchText,
-      });
-
-      setConfigStatus("プロセス設定を保存しました。");
-      window.setTimeout(() => {
-        setConfigStatus(null);
-      }, 1800);
-    } catch (e) {
-      const message =
-        e instanceof Error ? e.message : "設定保存に失敗しました。";
-      setError(message);
-    }
-  };
-
-  const handleTestProcessSearch = async () => {
+  const handleSearchProcesses = async () => {
     const query = processSearchText.trim();
 
     if (!query) {
-      setProcessTestError("プロセス検索文字列を入力してください。");
-      setProcessTestResult(null);
+      setProcessSearchError("プロセス検索文字列を入力してください。");
+      setProcessSearchResult(null);
       return;
     }
 
     try {
       setError(null);
-      setProcessTestError(null);
-      setProcessTestLoading(true);
+      setProcessSearchError(null);
+      setProcessSearchLoading(true);
 
       const result = await invoke<ProcessSearchResult>("search_processes", {
         query,
       });
 
-      setProcessTestResult(result);
+      setProcessSearchResult(result);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "プロセス検索のテストに失敗しました。";
-      setProcessTestError(message);
-      setProcessTestResult(null);
+        e instanceof Error ? e.message : "プロセス検索に失敗しました。";
+      setProcessSearchError(message);
+      setProcessSearchResult(null);
     } finally {
-      setProcessTestLoading(false);
+      setProcessSearchLoading(false);
     }
+  };
+
+  const handleAddProcessToDescription = async (executablePath: string) => {
+    await saveProcessConfig({
+      searchText: executablePath.trim(),
+    });
+    setProcessSearchText("");
+    setProcessSearchResult(null);
   };
 
   return (
@@ -335,73 +329,67 @@ export default function App() {
                   value={processSearchText}
                   onChange={(event) => {
                     setProcessSearchText(event.currentTarget.value);
-                    setProcessTestResult(null);
-                    setProcessTestError(null);
+                    setProcessSearchResult(null);
+                    setProcessSearchError(null);
                   }}
                   placeholder="例: Code"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div>
                 <Button
                   variant="outline"
-                  onClick={() => void handleSaveProcessConfig()}
+                  onClick={() => void handleSearchProcesses()}
+                  disabled={processSearchLoading}
                 >
-                  設定を保存
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => void handleTestProcessSearch()}
-                  disabled={processTestLoading}
-                >
-                  {processTestLoading ? "テスト中..." : "テスト"}
+                  {processSearchLoading ? "検索中..." : "検索"}
                 </Button>
               </div>
 
-              {configStatus && (
-                <p className="text-xs text-muted-foreground">{configStatus}</p>
+              {processSearchError && (
+                <p className="text-xs text-destructive">{processSearchError}</p>
               )}
 
-              {processTestError && (
-                <p className="text-xs text-destructive">{processTestError}</p>
-              )}
-
-              {processTestResult && (
+              {processSearchResult && (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    テスト結果: 「{processTestResult.query}」
+                    検索結果: 「{processSearchResult.query}」
                   </p>
-                  {processTestResult.process_names.length === 0 ? (
+                  {processSearchResult.processes.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
                       一致するプロセスはありません。
                     </p>
                   ) : (
-                    (() => {
-                      const nameOccurrences: Record<string, number> = {};
-
-                      return (
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>プロセス名</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {processTestResult.process_names.map((name) => {
-                              const nextCount =
-                                (nameOccurrences[name] ?? 0) + 1;
-                              nameOccurrences[name] = nextCount;
-
-                              return (
-                                <TableRow key={`${name}-${nextCount}`}>
-                                  <TableCell>{name}</TableCell>
-                                </TableRow>
-                              );
-                            })}
-                          </TableBody>
-                        </Table>
-                      );
-                    })()
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>プロセス名</TableHead>
+                          <TableHead>実行ファイルパス</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {processSearchResult.processes.map((process) => (
+                          <TableRow
+                            key={`${process.process_name}-${process.executable_path}`}
+                          >
+                            <TableCell>
+                              <button
+                                type="button"
+                                className="text-left text-primary underline-offset-4 hover:underline"
+                                onClick={() => {
+                                  handleAddProcessToDescription(
+                                    process.executable_path,
+                                  );
+                                }}
+                              >
+                                {process.process_name}
+                              </button>
+                            </TableCell>
+                            <TableCell>{process.executable_path}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
                   )}
                 </div>
               )}
