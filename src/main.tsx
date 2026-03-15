@@ -4,7 +4,9 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import App from "./App";
 import "./styles/globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import Layout from "./routes/Layout";
+import Layout from "./routes/layout";
+import OptionsPage from "./routes/options";
+import RecordsPage from "./routes/records";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
@@ -13,6 +15,8 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<App />} />
+            <Route path="/records" element={<RecordsPage />} />
+            <Route path="/options" element={<OptionsPage />} />
           </Route>
         </Routes>
       </TooltipProvider>

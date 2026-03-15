@@ -5,6 +5,10 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "opener:default"
+    "opener:default",
+    "autostart:default",
+    "shell:default",
+    "sql:default",
+    "store:default"
   ]
 }
