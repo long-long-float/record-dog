@@ -1,5 +1,9 @@
 import Database from "@tauri-apps/plugin-sql";
-import type { ProcessConfig, TimeRecord } from "@/lib/types";
+import type {
+  ProcessConfig,
+  ProcessConfigListItem,
+  TimeRecord,
+} from "@/lib/types";
 
 const DB_URL = "sqlite:easy_time_recorder.db";
 
@@ -11,6 +15,7 @@ type RecordRow = {
 };
 
 type ProcessConfigRow = {
+  id: number;
   search_text: string;
 };
 
@@ -42,7 +47,7 @@ async function getDb(): Promise<Database> {
 
       await db.execute(`
         CREATE TABLE IF NOT EXISTS process_config (
-          id INTEGER PRIMARY KEY CHECK (id = 1),
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
           search_text TEXT NOT NULL DEFAULT ''
         )
       `);
@@ -112,7 +117,7 @@ export async function listRecords(): Promise<TimeRecord[]> {
 export async function getProcessConfig(): Promise<ProcessConfig> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT search_text FROM process_config WHERE id = 1 LIMIT 1",
+    "SELECT id, search_text FROM process_config ORDER BY id ASC LIMIT 1",
   );
 
   if (rows.length === 0) {
@@ -126,10 +131,30 @@ export async function getProcessConfig(): Promise<ProcessConfig> {
   };
 }
 
+export async function listProcessConfigs(): Promise<ProcessConfigListItem[]> {
+  const db = await getDb();
+  const rows = await db.select<ProcessConfigRow[]>(
+    "SELECT id, search_text FROM process_config ORDER BY id ASC",
+  );
+
+  return rows.map((row) => ({
+    id: row.id,
+    searchText: row.search_text,
+  }));
+}
+
 export async function saveProcessConfig(config: ProcessConfig): Promise<void> {
   const db = await getDb();
 
-  await db.execute("UPDATE process_config SET search_text = ? WHERE id = 1", [
-    config.searchText.trim(),
-  ]);
+  const updated = await db.execute(
+    "UPDATE process_config SET search_text = ? WHERE id = 1",
+    [config.searchText.trim()],
+  );
+
+  if (updated.rowsAffected === 0) {
+    await db.execute(
+      "INSERT INTO process_config (id, search_text) VALUES (1, ?)",
+      [config.searchText.trim()],
+    );
+  }
 }
