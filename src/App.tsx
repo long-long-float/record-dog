@@ -43,7 +43,6 @@ function getElapsed(activeRecord: TimeRecord | null): number {
 export default function App() {
   const [description, setDescription] = useState("");
   const [processSearchText, setProcessSearchText] = useState("");
-  const [processLaunchCommand, setProcessLaunchCommand] = useState("");
   const [activeRecord, setActiveRecord] = useState<TimeRecord | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(false);
@@ -78,7 +77,6 @@ export default function App() {
         setActiveRecord(active);
         setElapsed(getElapsed(active));
         setProcessSearchText(config.searchText);
-        setProcessLaunchCommand(config.launchCommand);
         setAutoTrackEnabled(settings.autoTrackEnabled);
       } catch (e) {
         if (!mounted) {
@@ -201,7 +199,6 @@ export default function App() {
       setError(null);
       await saveProcessConfig({
         searchText: processSearchText,
-        launchCommand: processLaunchCommand,
       });
 
       setConfigStatus("プロセス設定を保存しました。");
@@ -294,23 +291,6 @@ export default function App() {
                     setProcessSearchText(event.currentTarget.value);
                   }}
                   placeholder="例: Code"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="process-command"
-                  className="text-sm font-medium"
-                >
-                  プロセス起動コマンド
-                </label>
-                <Input
-                  id="process-command"
-                  value={processLaunchCommand}
-                  onChange={(event) => {
-                    setProcessLaunchCommand(event.currentTarget.value);
-                  }}
-                  placeholder="例: open -a 'Visual Studio Code'"
                 />
               </div>
 

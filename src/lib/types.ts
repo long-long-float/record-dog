@@ -7,7 +7,6 @@ export type TimeRecord = {
 
 export type ProcessConfig = {
   searchText: string;
-  launchCommand: string;
 };
 
 export type AppSettings = {
