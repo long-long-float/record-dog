@@ -8,6 +8,13 @@ struct AutoPunchDecision {
     process_name: Option<String>,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+struct ProcessSearchResult {
+    query: String,
+    process_names: Vec<String>,
+}
+
 fn find_matching_process_name(query: &str) -> Option<String> {
     let normalized = query.trim().to_lowercase();
 
@@ -26,6 +33,30 @@ fn find_matching_process_name(query: &str) -> Option<String> {
     }
 
     None
+}
+
+fn find_process_names(query: &str) -> Vec<String> {
+    let normalized = query.trim().to_lowercase();
+
+    if normalized.is_empty() {
+        return Vec::new();
+    }
+
+    let mut system = System::new_all();
+    let _ = system.refresh_processes(ProcessesToUpdate::All, true);
+
+    system
+        .processes()
+        .values()
+        .filter_map(|process| {
+            let name = process.name().to_string_lossy().to_string();
+            if name.to_lowercase().contains(&normalized) {
+                Some(name)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 #[tauri::command]
@@ -53,6 +84,16 @@ fn detect_auto_punch_action(query: &str, hasActiveRecord: bool) -> AutoPunchDeci
     }
 }
 
+#[tauri::command]
+fn search_processes(query: &str) -> ProcessSearchResult {
+    let trimmed = query.trim();
+
+    ProcessSearchResult {
+        query: trimmed.to_string(),
+        process_names: find_process_names(trimmed),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -62,7 +103,10 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_sql::Builder::default().build())
-        .invoke_handler(tauri::generate_handler![detect_auto_punch_action])
+        .invoke_handler(tauri::generate_handler![
+            detect_auto_punch_action,
+            search_processes
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
