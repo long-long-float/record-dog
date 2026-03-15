@@ -9,6 +9,7 @@
     "autostart:default",
     "shell:default",
     "sql:default",
+    "sql:allow-execute",
     "store:default"
   ]
 }
