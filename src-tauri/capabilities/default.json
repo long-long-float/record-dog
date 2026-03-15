@@ -5,9 +5,7 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "opener:default",
     "autostart:default",
-    "shell:default",
     "sql:default",
     "sql:allow-execute",
     "store:default"
