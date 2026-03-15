@@ -3,6 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   getActiveRecord,
   getProcessConfig,
   saveProcessConfig,
@@ -15,6 +23,11 @@ import type { TimeRecord } from "@/lib/types";
 type AutoPunchDecision = {
   action: "start" | "stop" | "none";
   process_name: string | null;
+};
+
+type ProcessSearchResult = {
+  query: string;
+  process_names: string[];
 };
 
 function formatDuration(seconds: number): string {
@@ -49,6 +62,10 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [configStatus, setConfigStatus] = useState<string | null>(null);
+  const [processTestLoading, setProcessTestLoading] = useState(false);
+  const [processTestError, setProcessTestError] = useState<string | null>(null);
+  const [processTestResult, setProcessTestResult] =
+    useState<ProcessSearchResult | null>(null);
 
   const descriptionRef = useRef(description);
 
@@ -212,6 +229,35 @@ export default function App() {
     }
   };
 
+  const handleTestProcessSearch = async () => {
+    const query = processSearchText.trim();
+
+    if (!query) {
+      setProcessTestError("プロセス検索文字列を入力してください。");
+      setProcessTestResult(null);
+      return;
+    }
+
+    try {
+      setError(null);
+      setProcessTestError(null);
+      setProcessTestLoading(true);
+
+      const result = await invoke<ProcessSearchResult>("search_processes", {
+        query,
+      });
+
+      setProcessTestResult(result);
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "プロセス検索のテストに失敗しました。";
+      setProcessTestError(message);
+      setProcessTestResult(null);
+    } finally {
+      setProcessTestLoading(false);
+    }
+  };
+
   return (
     <section className="space-y-6">
       <header>
@@ -289,20 +335,75 @@ export default function App() {
                   value={processSearchText}
                   onChange={(event) => {
                     setProcessSearchText(event.currentTarget.value);
+                    setProcessTestResult(null);
+                    setProcessTestError(null);
                   }}
                   placeholder="例: Code"
                 />
               </div>
 
-              <Button
-                variant="outline"
-                onClick={() => void handleSaveProcessConfig()}
-              >
-                設定を保存
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => void handleSaveProcessConfig()}
+                >
+                  設定を保存
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => void handleTestProcessSearch()}
+                  disabled={processTestLoading}
+                >
+                  {processTestLoading ? "テスト中..." : "テスト"}
+                </Button>
+              </div>
 
               {configStatus && (
                 <p className="text-xs text-muted-foreground">{configStatus}</p>
+              )}
+
+              {processTestError && (
+                <p className="text-xs text-destructive">{processTestError}</p>
+              )}
+
+              {processTestResult && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    テスト結果: 「{processTestResult.query}」
+                  </p>
+                  {processTestResult.process_names.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      一致するプロセスはありません。
+                    </p>
+                  ) : (
+                    (() => {
+                      const nameOccurrences: Record<string, number> = {};
+
+                      return (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>プロセス名</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {processTestResult.process_names.map((name) => {
+                              const nextCount =
+                                (nameOccurrences[name] ?? 0) + 1;
+                              nameOccurrences[name] = nextCount;
+
+                              return (
+                                <TableRow key={`${name}-${nextCount}`}>
+                                  <TableCell>{name}</TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </TableBody>
+                        </Table>
+                      );
+                    })()
+                  )}
+                </div>
               )}
 
               <p className="text-xs text-muted-foreground">
