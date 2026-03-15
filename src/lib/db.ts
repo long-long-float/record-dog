@@ -31,6 +31,7 @@ async function getDb(): Promise<Database> {
     dbPromise = (async () => {
       const db = await Database.load(DB_URL);
 
+      // TODO: Use migrations for schema management
       await db.execute(`
         CREATE TABLE IF NOT EXISTS record (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
