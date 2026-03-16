@@ -13,9 +13,7 @@ export default function Layout() {
       <SidebarInset>
         <header className="flex h-12 items-center gap-2 border-b px-4">
           <SidebarTrigger />
-          <span className="text-sm text-muted-foreground">
-            Easy Time Recorder
-          </span>
+          <span className="text-sm text-muted-foreground">Record Dog</span>
         </header>
         <main className="flex-1 p-4 md:p-6">
           <Outlet />

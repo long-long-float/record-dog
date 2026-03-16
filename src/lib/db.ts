@@ -5,7 +5,7 @@ import type {
   TimeRecord,
 } from "@/lib/types";
 
-const DB_URL = "sqlite:easy_time_recorder.db";
+const DB_URL = "sqlite:record_dog.db";
 
 type RecordRow = {
   id: number;
