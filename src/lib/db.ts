@@ -19,6 +19,11 @@ type ProcessConfigRow = {
   search_text: string;
 };
 
+export type AddProcessConfigResult = {
+  inserted: boolean;
+  item: ProcessConfigListItem;
+};
+
 let dbPromise: Promise<Database> | null = null;
 
 function mapRecord(row: RecordRow): TimeRecord {
@@ -157,4 +162,51 @@ export async function saveProcessConfig(config: ProcessConfig): Promise<void> {
       [config.searchText.trim()],
     );
   }
+}
+
+export async function addProcessConfig(
+  searchText: string,
+): Promise<AddProcessConfigResult> {
+  const normalized = searchText.trim();
+
+  if (!normalized) {
+    throw new Error("検索文字列が空です。");
+  }
+
+  const db = await getDb();
+  const existing = await db.select<ProcessConfigRow[]>(
+    "SELECT id, search_text FROM process_config WHERE search_text = ? ORDER BY id ASC LIMIT 1",
+    [normalized],
+  );
+
+  if (existing.length > 0) {
+    return {
+      inserted: false,
+      item: {
+        id: existing[0].id,
+        searchText: existing[0].search_text,
+      },
+    };
+  }
+
+  await db.execute("INSERT INTO process_config (search_text) VALUES (?)", [
+    normalized,
+  ]);
+
+  const inserted = await db.select<ProcessConfigRow[]>(
+    "SELECT id, search_text FROM process_config WHERE search_text = ? ORDER BY id DESC LIMIT 1",
+    [normalized],
+  );
+
+  if (inserted.length === 0) {
+    throw new Error("プロセス設定の追加に失敗しました。");
+  }
+
+  return {
+    inserted: true,
+    item: {
+      id: inserted[0].id,
+      searchText: inserted[0].search_text,
+    },
+  };
 }
