@@ -1,4 +1,4 @@
-Easy Time Recorder
+Record Dog
 ===============
 
 作業時間の打刻をするアプリケーション

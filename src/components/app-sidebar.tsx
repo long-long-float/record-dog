@@ -41,7 +41,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader>
         <div className="px-2 py-1">
-          <p className="text-sm font-semibold">Easy Time Recorder</p>
+          <p className="text-sm font-semibold">Record Dog</p>
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -64,7 +64,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <p className="px-2 text-xs text-muted-foreground">v0.1.0</p>
+        <p className="px-2 text-xs text-muted-foreground"></p>
       </SidebarFooter>
     </Sidebar>
   );
