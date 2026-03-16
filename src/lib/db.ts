@@ -16,7 +16,7 @@ type RecordRow = {
 
 type ProcessConfigRow = {
   id: number;
-  search_text: string;
+  executable_path: string;
 };
 
 export type AddProcessConfigResult = {
@@ -53,12 +53,12 @@ async function getDb(): Promise<Database> {
       await db.execute(`
         CREATE TABLE IF NOT EXISTS process_config (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
-          search_text TEXT NOT NULL DEFAULT ''
+          executable_path TEXT NOT NULL DEFAULT ''
         )
       `);
 
       await db.execute(`
-        INSERT OR IGNORE INTO process_config (id, search_text)
+        INSERT OR IGNORE INTO process_config (id, executable_path)
         VALUES (1, '')
       `);
 
@@ -122,29 +122,29 @@ export async function listRecords(): Promise<TimeRecord[]> {
 export async function getProcessConfig(): Promise<ProcessConfig> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT id, search_text FROM process_config ORDER BY id ASC LIMIT 1",
+    "SELECT id, executable_path FROM process_config ORDER BY id ASC LIMIT 1",
   );
 
   if (rows.length === 0) {
     return {
-      searchText: "",
+      executablePath: "",
     };
   }
 
   return {
-    searchText: rows[0].search_text,
+    executablePath: rows[0].executable_path,
   };
 }
 
 export async function listProcessConfigs(): Promise<ProcessConfigListItem[]> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT id, search_text FROM process_config ORDER BY id ASC",
+    "SELECT id, executable_path FROM process_config ORDER BY id ASC",
   );
 
   return rows.map((row) => ({
     id: row.id,
-    searchText: row.search_text,
+    executablePath: row.executable_path,
   }));
 }
 
@@ -152,22 +152,22 @@ export async function saveProcessConfig(config: ProcessConfig): Promise<void> {
   const db = await getDb();
 
   const updated = await db.execute(
-    "UPDATE process_config SET search_text = ? WHERE id = 1",
-    [config.searchText.trim()],
+    "UPDATE process_config SET executable_path = ? WHERE id = 1",
+    [config.executablePath.trim()],
   );
 
   if (updated.rowsAffected === 0) {
     await db.execute(
-      "INSERT INTO process_config (id, search_text) VALUES (1, ?)",
-      [config.searchText.trim()],
+      "INSERT INTO process_config (id, executable_path) VALUES (1, ?)",
+      [config.executablePath.trim()],
     );
   }
 }
 
 export async function addProcessConfig(
-  searchText: string,
+  executablePath: string,
 ): Promise<AddProcessConfigResult> {
-  const normalized = searchText.trim();
+  const normalized = executablePath.trim();
 
   if (!normalized) {
     throw new Error("検索文字列が空です。");
@@ -175,7 +175,7 @@ export async function addProcessConfig(
 
   const db = await getDb();
   const existing = await db.select<ProcessConfigRow[]>(
-    "SELECT id, search_text FROM process_config WHERE search_text = ? ORDER BY id ASC LIMIT 1",
+    "SELECT id, executable_path FROM process_config WHERE executable_path = ? ORDER BY id ASC LIMIT 1",
     [normalized],
   );
 
@@ -184,17 +184,17 @@ export async function addProcessConfig(
       inserted: false,
       item: {
         id: existing[0].id,
-        searchText: existing[0].search_text,
+        executablePath: existing[0].executable_path,
       },
     };
   }
 
-  await db.execute("INSERT INTO process_config (search_text) VALUES (?)", [
+  await db.execute("INSERT INTO process_config (executable_path) VALUES (?)", [
     normalized,
   ]);
 
   const inserted = await db.select<ProcessConfigRow[]>(
-    "SELECT id, search_text FROM process_config WHERE search_text = ? ORDER BY id DESC LIMIT 1",
+    "SELECT id, executable_path FROM process_config WHERE executable_path = ? ORDER BY id DESC LIMIT 1",
     [normalized],
   );
 
@@ -206,7 +206,7 @@ export async function addProcessConfig(
     inserted: true,
     item: {
       id: inserted[0].id,
-      searchText: inserted[0].search_text,
+      executablePath: inserted[0].executable_path,
     },
   };
 }

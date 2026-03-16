@@ -265,14 +265,14 @@ export default function ProcessConfigsPage() {
             <thead className="bg-muted/40 text-left">
               <tr>
                 <th className="px-3 py-2">ID</th>
-                <th className="px-3 py-2">検索文字列 (search_text)</th>
+                <th className="px-3 py-2">実行ファイル</th>
               </tr>
             </thead>
             <tbody>
               {configs.map((config) => (
                 <tr key={config.id} className="border-t">
                   <td className="px-3 py-2">{config.id}</td>
-                  <td className="px-3 py-2">{config.searchText || "-"}</td>
+                  <td className="px-3 py-2">{config.executablePath || "-"}</td>
                 </tr>
               ))}
             </tbody>

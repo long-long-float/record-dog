@@ -97,7 +97,7 @@ export default function App() {
 
         setActiveRecord(active);
         setElapsed(getElapsed(active));
-        setProcessSearchText(config.searchText);
+        setProcessSearchText(config.executablePath);
         setAutoTrackEnabled(settings.autoTrackEnabled);
       } catch (e) {
         if (!mounted) {
@@ -146,7 +146,7 @@ export default function App() {
       void (async () => {
         try {
           const config = await getProcessConfig();
-          const query = config.searchText.trim();
+          const query = config.executablePath.trim();
 
           if (!query) {
             return;
@@ -246,7 +246,7 @@ export default function App() {
 
   const handleAddProcessToDescription = async (executablePath: string) => {
     await saveProcessConfig({
-      searchText: executablePath.trim(),
+      executablePath: executablePath.trim(),
     });
     setProcessSearchText("");
     setProcessSearchResult(null);
