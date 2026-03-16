@@ -6,12 +6,12 @@ export type TimeRecord = {
 };
 
 export type ProcessConfig = {
-  searchText: string;
+  executablePath: string;
 };
 
 export type ProcessConfigListItem = {
   id: number;
-  searchText: string;
+  executablePath: string;
 };
 
 export type AppSettings = {
