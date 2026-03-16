@@ -122,17 +122,11 @@ export async function listRecords(): Promise<TimeRecord[]> {
 export async function getProcessConfig(): Promise<ProcessConfig> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path FROM process_config ORDER BY id ASC LIMIT 1",
+    "SELECT id, executable_path FROM process_config ORDER BY id ASC",
   );
 
-  if (rows.length === 0) {
-    return {
-      executablePath: "",
-    };
-  }
-
   return {
-    executablePath: rows[0].executable_path,
+    executablePathes: rows.map((row) => row.executable_path),
   };
 }
 
@@ -146,22 +140,6 @@ export async function listProcessConfigs(): Promise<ProcessConfigListItem[]> {
     id: row.id,
     executablePath: row.executable_path,
   }));
-}
-
-export async function saveProcessConfig(config: ProcessConfig): Promise<void> {
-  const db = await getDb();
-
-  const updated = await db.execute(
-    "UPDATE process_config SET executable_path = ? WHERE id = 1",
-    [config.executablePath.trim()],
-  );
-
-  if (updated.rowsAffected === 0) {
-    await db.execute(
-      "INSERT INTO process_config (id, executable_path) VALUES (1, ?)",
-      [config.executablePath.trim()],
-    );
-  }
 }
 
 export async function addProcessConfig(

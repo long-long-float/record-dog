@@ -73,26 +73,20 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
 
 #[tauri::command]
 #[allow(non_snake_case)]
-fn detect_auto_punch_action(query: &str, hasActiveRecord: bool) -> AutoPunchDecision {
-    let matched = find_matching_process_executable_path(query);
+fn detect_auto_punch_action(exe_path: &str) -> AutoPunchDecision {
+    let matched = find_matching_process_executable_path(exe_path);
 
-    if matched.is_some() && !hasActiveRecord {
-        return AutoPunchDecision {
+    if matched.is_some() {
+        AutoPunchDecision {
             action: "start".to_string(),
             process_name: matched,
-        };
+        }
     }
-
-    if matched.is_none() && hasActiveRecord {
-        return AutoPunchDecision {
+    else {
+        AutoPunchDecision {
             action: "stop".to_string(),
             process_name: None,
-        };
-    }
-
-    AutoPunchDecision {
-        action: "none".to_string(),
-        process_name: matched,
+        }
     }
 }
 

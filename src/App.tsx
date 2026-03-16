@@ -1,36 +1,26 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   getActiveRecord,
   getProcessConfig,
-  saveProcessConfig,
   startRecord,
   stopActiveRecord,
 } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import type { TimeRecord } from "@/lib/types";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "./components/ui/table";
 
 type AutoPunchDecision = {
   action: "start" | "stop" | "none";
   process_name: string | null;
-};
-
-type ProcessSearchResult = {
-  query: string;
-  processes: {
-    process_name: string;
-    executable_path: string;
-  }[];
 };
 
 function formatDuration(seconds: number): string {
@@ -58,24 +48,13 @@ function getElapsed(activeRecord: TimeRecord | null): number {
 
 export default function App() {
   const [description, setDescription] = useState("");
-  const [processSearchText, setProcessSearchText] = useState("");
   const [activeRecord, setActiveRecord] = useState<TimeRecord | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(false);
+  const [runningProcesses, setRunningProcesses] = useState<string[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [processSearchLoading, setProcessSearchLoading] = useState(false);
-  const [processSearchError, setProcessSearchError] = useState<string | null>(
-    null,
-  );
-  const [processSearchResult, setProcessSearchResult] =
-    useState<ProcessSearchResult | null>(null);
-
-  const descriptionRef = useRef(description);
-
-  useEffect(() => {
-    descriptionRef.current = description;
-  }, [description]);
 
   useEffect(() => {
     let mounted = true;
@@ -85,9 +64,8 @@ export default function App() {
         setLoading(true);
         setError(null);
 
-        const [active, config, settings] = await Promise.all([
+        const [active, settings] = await Promise.all([
           getActiveRecord(),
-          getProcessConfig(),
           loadSettings(),
         ]);
 
@@ -97,7 +75,6 @@ export default function App() {
 
         setActiveRecord(active);
         setElapsed(getElapsed(active));
-        setProcessSearchText(config.executablePath);
         setAutoTrackEnabled(settings.autoTrackEnabled);
       } catch (e) {
         if (!mounted) {
@@ -146,37 +123,44 @@ export default function App() {
       void (async () => {
         try {
           const config = await getProcessConfig();
-          const query = config.executablePath.trim();
 
-          if (!query) {
-            return;
+          const hasActiveRecord = !!(await getActiveRecord());
+          const newRunningProcesses: string[] = [];
+          for (const exePath of config.executablePathes) {
+            if (!exePath) {
+              continue;
+            }
+
+            const decision = await invoke<AutoPunchDecision>(
+              "detect_auto_punch_action",
+              {
+                exePath,
+              },
+            );
+
+            if (decision.action === "start") {
+              newRunningProcesses.push(exePath);
+            }
           }
 
-          const decision = await invoke<AutoPunchDecision>(
-            "detect_auto_punch_action",
-            {
-              query,
-              hasActiveRecord: !!(await getActiveRecord()),
-            },
-          );
-
-          if (decision.action === "start") {
-            const autoDescription =
-              descriptionRef.current.trim() || decision.process_name || "";
+          if (newRunningProcesses.length > 0 && !hasActiveRecord) {
+            const autoDescription = newRunningProcesses
+              .map((path) => path.split(/[/\\]/).pop() || path)
+              .join(", ");
             await startRecord(autoDescription);
+
             const refreshed = await getActiveRecord();
             setActiveRecord(refreshed);
             setElapsed(getElapsed(refreshed));
-            return;
-          }
-
-          if (decision.action === "stop") {
+          } else if (newRunningProcesses.length === 0 && hasActiveRecord) {
             await stopActiveRecord();
             setActiveRecord(null);
             setElapsed(0);
           }
-        } catch {
-          // Do not interrupt polling due to a single polling error.
+
+          setRunningProcesses(newRunningProcesses);
+        } catch (e) {
+          console.error(e);
         }
       })();
     }, 3000);
@@ -215,49 +199,12 @@ export default function App() {
     }
   };
 
-  const handleSearchProcesses = async () => {
-    const query = processSearchText.trim();
-
-    if (!query) {
-      setProcessSearchError("プロセス検索文字列を入力してください。");
-      setProcessSearchResult(null);
-      return;
-    }
-
-    try {
-      setError(null);
-      setProcessSearchError(null);
-      setProcessSearchLoading(true);
-
-      const result = await invoke<ProcessSearchResult>("search_processes", {
-        query,
-      });
-
-      setProcessSearchResult(result);
-    } catch (e) {
-      const message =
-        e instanceof Error ? e.message : "プロセス検索に失敗しました。";
-      setProcessSearchError(message);
-      setProcessSearchResult(null);
-    } finally {
-      setProcessSearchLoading(false);
-    }
-  };
-
-  const handleAddProcessToDescription = async (executablePath: string) => {
-    await saveProcessConfig({
-      executablePath: executablePath.trim(),
-    });
-    setProcessSearchText("");
-    setProcessSearchResult(null);
-  };
-
   return (
     <section className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold">打刻</h1>
         <p className="text-sm text-muted-foreground">
-          手動打刻とプロセス監視による自動打刻を行います。
+          手動打刻またはプロセス監視による自動打刻を行います。
         </p>
       </header>
 
@@ -269,7 +216,7 @@ export default function App() {
         <>
           {error && <p className="text-sm text-destructive">{error}</p>}
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4">
             <article className="space-y-4 rounded-lg border p-4">
               <div>
                 <p className="text-sm text-muted-foreground">経過時間</p>
@@ -315,88 +262,21 @@ export default function App() {
                 状態: {activeRecord ? "進行中" : "停止中"} / 自動打刻:
                 {autoTrackEnabled ? " 有効" : " 無効"}
               </p>
-            </article>
 
-            <article className="space-y-4 rounded-lg border p-4">
-              <h2 className="text-base font-semibold">プロセス設定</h2>
-
-              <div className="space-y-1">
-                <label htmlFor="process-search" className="text-sm font-medium">
-                  プロセス検索文字列
-                </label>
-                <Input
-                  id="process-search"
-                  value={processSearchText}
-                  onChange={(event) => {
-                    setProcessSearchText(event.currentTarget.value);
-                    setProcessSearchResult(null);
-                    setProcessSearchError(null);
-                  }}
-                  placeholder="例: Code"
-                />
-              </div>
-
-              <div>
-                <Button
-                  variant="outline"
-                  onClick={() => void handleSearchProcesses()}
-                  disabled={processSearchLoading}
-                >
-                  {processSearchLoading ? "検索中..." : "検索"}
-                </Button>
-              </div>
-
-              {processSearchError && (
-                <p className="text-xs text-destructive">{processSearchError}</p>
-              )}
-
-              {processSearchResult && (
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    検索結果: 「{processSearchResult.query}」
-                  </p>
-                  {processSearchResult.processes.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      一致するプロセスはありません。
-                    </p>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>プロセス名</TableHead>
-                          <TableHead>実行ファイルパス</TableHead>
+              {runningProcesses.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">実行中のプロセス</p>
+                  <Table>
+                    <TableBody>
+                      {runningProcesses.map((proc) => (
+                        <TableRow key={proc}>
+                          <TableCell>{proc}</TableCell>
                         </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {processSearchResult.processes.map((process) => (
-                          <TableRow
-                            key={`${process.process_name}-${process.executable_path}`}
-                          >
-                            <TableCell>
-                              <button
-                                type="button"
-                                className="text-left text-primary underline-offset-4 hover:underline"
-                                onClick={() => {
-                                  handleAddProcessToDescription(
-                                    process.executable_path,
-                                  );
-                                }}
-                              >
-                                {process.process_name}
-                              </button>
-                            </TableCell>
-                            <TableCell>{process.executable_path}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
               )}
-
-              <p className="text-xs text-muted-foreground">
-                自動打刻は3秒ごとにRust側のプロセス検知コマンドを呼び出します。
-              </p>
             </article>
           </div>
         </>
