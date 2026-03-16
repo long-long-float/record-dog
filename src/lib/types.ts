@@ -6,7 +6,7 @@ export type TimeRecord = {
 };
 
 export type ProcessConfig = {
-  executablePath: string;
+  executablePathes: string[];
 };
 
 export type ProcessConfigListItem = {
