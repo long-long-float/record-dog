@@ -2,3 +2,5 @@ RecordDog
 ==============
 
 `/Users/kazuki/Library/Application Support/com.curiodriven.record-dog`
+
+アイコンは https://icooon-mono.com/13023-%e3%82%b4%e3%83%bc%e3%83%ab%e3%83%87%e3%83%b3%e3%83%ac%e3%83%88%e3%83%aa%e3%83%90%e3%83%bc%e3%81%ae%e3%83%94%e3%82%af%e3%83%882/ を加工した
