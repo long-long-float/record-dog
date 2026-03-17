@@ -1,5 +1,5 @@
 use sysinfo::{ProcessesToUpdate, System};
-use tauri::{Manager, path::BaseDirectory};
+use tauri::{path::BaseDirectory, Manager};
 use tauri_plugin_autostart::MacosLauncher;
 
 #[derive(serde::Serialize)]
@@ -81,8 +81,7 @@ fn detect_auto_punch_action(exe_path: &str) -> AutoPunchDecision {
             action: "start".to_string(),
             process_name: matched,
         }
-    }
-    else {
+    } else {
         AutoPunchDecision {
             action: "stop".to_string(),
             process_name: None,
@@ -113,11 +112,13 @@ pub fn run() {
             detect_auto_punch_action,
             search_processes
         ])
-.setup(|app| {
-       let path = app.path().resolve("path/to/something", BaseDirectory::AppConfig)?;
-       println!("Resolved path: {}", path.display());
-       Ok(())
-     })
+        .setup(|app| {
+            let path = app
+                .path()
+                .resolve("path/to/something", BaseDirectory::AppConfig)?;
+            println!("Resolved path: {}", path.display());
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
