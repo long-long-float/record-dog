@@ -201,13 +201,6 @@ export default function App() {
 
   return (
     <section className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">打刻</h1>
-        <p className="text-sm text-muted-foreground">
-          手動打刻またはプロセス監視による自動打刻を行います。
-        </p>
-      </header>
-
       {loading && (
         <p className="text-sm text-muted-foreground">読み込み中...</p>
       )}
@@ -216,6 +209,24 @@ export default function App() {
         <>
           {error && <p className="text-sm text-destructive">{error}</p>}
 
+          {!activeRecord ? (
+            <Button
+              className="w-full"
+              variant="destructive"
+              onClick={() => void handleManualStart()}
+            >
+              記録開始
+            </Button>
+          ) : (
+            <Button
+              className="w-full"
+              variant="destructive"
+              onClick={() => void handleManualStop()}
+            >
+              記録終了
+            </Button>
+          )}
+
           <div className="grid gap-4">
             <article className="space-y-4 rounded-lg border p-4">
               <div>
@@ -223,22 +234,6 @@ export default function App() {
                 <p className="text-3xl font-semibold tabular-nums">
                   {countLabel}
                 </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  onClick={() => void handleManualStart()}
-                  disabled={!!activeRecord}
-                >
-                  開始
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => void handleManualStop()}
-                  disabled={!activeRecord}
-                >
-                  終了
-                </Button>
               </div>
 
               <div className="space-y-1">
