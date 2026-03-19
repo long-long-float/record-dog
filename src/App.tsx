@@ -147,7 +147,7 @@ export default function App() {
             const autoDescription = newRunningProcesses
               .map((path) => path.split(/[/\\]/).pop() || path)
               .join(", ");
-            await startRecord(autoDescription);
+            await startRecord(autoDescription, true);
 
             const refreshed = await getActiveRecord();
             setActiveRecord(refreshed);
@@ -175,7 +175,7 @@ export default function App() {
   const handleManualStart = async () => {
     try {
       setError(null);
-      await startRecord(description);
+      await startRecord(description, false);
       const current = await getActiveRecord();
       setActiveRecord(current);
       setElapsed(getElapsed(current));
@@ -216,6 +216,10 @@ export default function App() {
               onClick={() => void handleManualStart()}
             >
               記録開始
+            </Button>
+          ) : activeRecord.isAuto ? (
+            <Button className="w-full" variant="destructive" disabled={true}>
+              記録終了するには、実行中のプロセスを終了してください
             </Button>
           ) : (
             <Button

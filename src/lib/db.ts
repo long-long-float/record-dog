@@ -12,6 +12,7 @@ type RecordRow = {
   start_time: number;
   end_time: number | null;
   description: string;
+  is_auto: number;
 };
 
 type ProcessConfigRow = {
@@ -32,6 +33,7 @@ function mapRecord(row: RecordRow): TimeRecord {
     startTime: row.start_time,
     endTime: row.end_time,
     description: row.description,
+    isAuto: row.is_auto !== 0,
   };
 }
 
@@ -46,7 +48,8 @@ async function getDb(): Promise<Database> {
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           start_time INTEGER NOT NULL,
           end_time INTEGER,
-          description TEXT NOT NULL DEFAULT ''
+          description TEXT NOT NULL DEFAULT '',
+          is_auto INTEGER NOT NULL DEFAULT 0
         )
       `);
 
@@ -72,7 +75,7 @@ async function getDb(): Promise<Database> {
 export async function getActiveRecord(): Promise<TimeRecord | null> {
   const db = await getDb();
   const rows = await db.select<RecordRow[]>(
-    "SELECT id, start_time, end_time, description FROM record WHERE end_time IS NULL ORDER BY start_time DESC LIMIT 1",
+    "SELECT id, start_time, end_time, description, is_auto FROM record WHERE end_time IS NULL ORDER BY start_time DESC LIMIT 1",
   );
 
   if (rows.length === 0) {
@@ -82,7 +85,10 @@ export async function getActiveRecord(): Promise<TimeRecord | null> {
   return mapRecord(rows[0]);
 }
 
-export async function startRecord(description: string): Promise<void> {
+export async function startRecord(
+  description: string,
+  isAuto: boolean,
+): Promise<void> {
   const active = await getActiveRecord();
 
   if (active) {
@@ -93,8 +99,8 @@ export async function startRecord(description: string): Promise<void> {
   const nowSec = Math.floor(Date.now() / 1000);
 
   await db.execute(
-    "INSERT INTO record (start_time, end_time, description) VALUES (?, NULL, ?)",
-    [nowSec, description.trim()],
+    "INSERT INTO record (start_time, end_time, description, is_auto) VALUES (?, NULL, ?, ?)",
+    [nowSec, description.trim(), isAuto ? 1 : 0],
   );
 }
 
@@ -113,7 +119,7 @@ export async function stopActiveRecord(): Promise<boolean> {
 export async function listRecords(): Promise<TimeRecord[]> {
   const db = await getDb();
   const rows = await db.select<RecordRow[]>(
-    "SELECT id, start_time, end_time, description FROM record ORDER BY start_time DESC",
+    "SELECT id, start_time, end_time, description, is_auto FROM record ORDER BY start_time DESC",
   );
 
   return rows.map(mapRecord);
