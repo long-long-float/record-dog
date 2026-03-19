@@ -8,6 +8,7 @@
     "autostart:default",
     "sql:default",
     "sql:allow-execute",
-    "store:default"
+    "store:default",
+    "core:window:allow-set-title"
   ]
 }

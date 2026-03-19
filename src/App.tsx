@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,13 +11,7 @@ import {
 } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import type { TimeRecord } from "@/lib/types";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "./components/ui/table";
+import { Table, TableBody, TableCell, TableRow } from "./components/ui/table";
 
 type AutoPunchDecision = {
   action: "start" | "stop" | "none";
@@ -55,6 +50,8 @@ export default function App() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const appWindow = useMemo(() => getCurrentWindow(), []);
+  const [baseWindowTitle, setBaseWindowTitle] = useState("Record Dog");
 
   useEffect(() => {
     let mounted = true;
@@ -171,6 +168,14 @@ export default function App() {
   }, [autoTrackEnabled]);
 
   const countLabel = useMemo(() => formatDuration(elapsed), [elapsed]);
+
+  useEffect(() => {
+    const nextTitle = activeRecord
+      ? `${countLabel} - ${baseWindowTitle}`
+      : baseWindowTitle;
+
+    void appWindow.setTitle(nextTitle);
+  }, [activeRecord, appWindow, baseWindowTitle, countLabel]);
 
   const handleManualStart = async () => {
     try {
