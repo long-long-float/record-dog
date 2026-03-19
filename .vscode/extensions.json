@@ -1,6 +1,5 @@
 {
   "recommendations": [
-    "tauri-apps.tauri-vscode",
     "rust-lang.rust-analyzer",
     "biomejs.biome",
     "yoavbls.pretty-ts-errors"
