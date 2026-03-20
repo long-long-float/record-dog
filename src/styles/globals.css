@@ -2,6 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+@font-face {
+  font-family: "DSEG";
+  src: url("../assets/DSEG7Modern-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.font-dseg {
+  font-family: "DSEG", monospace;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

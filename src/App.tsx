@@ -237,8 +237,7 @@ export default function App() {
           )}
 
           <div className="text-center">
-            <p className="text-6xl font-semibold tabular-nums">{countLabel}</p>
-            <p className="text-6xl font-semibold">{countLabel}</p>
+            <p className="text-6xl font-semibold font-dseg">{countLabel}</p>
           </div>
 
           <div className="space-y-1">
