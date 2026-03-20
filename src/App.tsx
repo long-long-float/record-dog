@@ -18,7 +18,7 @@ type AutoPunchDecision = {
   process_name: string | null;
 };
 
-function formatDuration(seconds: number): string {
+function formatDuration(seconds: number, showDots: boolean): [string, string] {
   const hh = Math.floor(seconds / 3600)
     .toString()
     .padStart(2, "0");
@@ -29,7 +29,8 @@ function formatDuration(seconds: number): string {
     .toString()
     .padStart(2, "0");
 
-  return `${hh}:${mm}:${ss}`;
+  const dot = showDots ? ":" : " ";
+  return [`${hh}:${mm}:${ss}`, `${hh}${dot}${mm}${dot}${ss}`];
 }
 
 function getElapsed(activeRecord: TimeRecord | null): number {
@@ -45,6 +46,7 @@ export default function App() {
   const [description, setDescription] = useState("");
   const [activeRecord, setActiveRecord] = useState<TimeRecord | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [showDots, setShowDots] = useState(true);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(false);
   const [runningProcesses, setRunningProcesses] = useState<string[]>([]);
 
@@ -104,6 +106,7 @@ export default function App() {
     setElapsed(getElapsed(activeRecord));
     const interval = window.setInterval(() => {
       setElapsed(getElapsed(activeRecord));
+      setShowDots((prev) => !prev);
     }, 1000);
 
     return () => {
@@ -167,7 +170,9 @@ export default function App() {
     };
   }, [autoTrackEnabled]);
 
-  const countLabel = useMemo(() => formatDuration(elapsed), [elapsed]);
+  const [countLabel, countToShow] = useMemo(() => {
+    return formatDuration(elapsed, showDots);
+  }, [elapsed, showDots]);
 
   useEffect(() => {
     const nextTitle = activeRecord
@@ -204,6 +209,8 @@ export default function App() {
     }
   };
 
+  const dot = showDots ? ":" : " ";
+
   return (
     <section className="space-y-6">
       {loading && (
@@ -236,8 +243,15 @@ export default function App() {
             </Button>
           )}
 
-          <div className="text-center">
-            <p className="text-6xl font-semibold font-dseg">{countLabel}</p>
+          <div className="text-center bg-background-counter rounded-lg py-4">
+            <div className="relative inline-block">
+              <p className="text-6xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
+                88:88:88
+              </p>
+              <p className="absolute inset-0 text-6xl font-semibold font-dseg">
+                {countToShow}
+              </p>
+            </div>
           </div>
 
           <div className="space-y-1">
