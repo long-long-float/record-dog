@@ -236,53 +236,44 @@ export default function App() {
             </Button>
           )}
 
-          <div className="grid gap-4">
-            <article className="space-y-4 rounded-lg border p-4">
-              <div>
-                <p className="text-sm text-muted-foreground">経過時間</p>
-                <p className="text-3xl font-semibold tabular-nums">
-                  {countLabel}
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="task-description"
-                  className="text-sm font-medium"
-                >
-                  タスク説明
-                </label>
-                <Input
-                  id="task-description"
-                  value={description}
-                  onChange={(event) => {
-                    setDescription(event.currentTarget.value);
-                  }}
-                  placeholder="例: 仕様書の作成"
-                />
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                状態: {activeRecord ? "進行中" : "停止中"} / 自動打刻:
-                {autoTrackEnabled ? " 有効" : " 無効"}
-              </p>
-
-              {runningProcesses.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">実行中のプロセス</p>
-                  <Table>
-                    <TableBody>
-                      {runningProcesses.map((proc) => (
-                        <TableRow key={proc}>
-                          <TableCell>{proc}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </article>
+          <div className="text-center">
+            <p className="text-6xl font-semibold tabular-nums">{countLabel}</p>
+            <p className="text-6xl font-semibold">{countLabel}</p>
           </div>
+
+          <div className="space-y-1">
+            <label htmlFor="task-description" className="text-sm font-medium">
+              タスク説明
+            </label>
+            <Input
+              id="task-description"
+              value={description}
+              onChange={(event) => {
+                setDescription(event.currentTarget.value);
+              }}
+              placeholder="例: 仕様書の作成"
+            />
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            状態: {activeRecord ? "進行中" : "停止中"} / 自動打刻:
+            {autoTrackEnabled ? " 有効" : " 無効"}
+          </p>
+
+          {runningProcesses.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium">実行中のプロセス</p>
+              <Table>
+                <TableBody>
+                  {runningProcesses.map((proc) => (
+                    <TableRow key={proc}>
+                      <TableCell>{proc}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </>
       )}
     </section>
