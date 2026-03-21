@@ -53,7 +53,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const appWindow = useMemo(() => getCurrentWindow(), []);
-  const [baseWindowTitle, setBaseWindowTitle] = useState("Record Dog");
+  const [baseWindowTitle] = useState("Record Dog");
 
   useEffect(() => {
     let mounted = true;
@@ -209,8 +209,6 @@ export default function App() {
     }
   };
 
-  const dot = showDots ? ":" : " ";
-
   return (
     <section className="space-y-6">
       {loading && (
@@ -243,14 +241,43 @@ export default function App() {
             </Button>
           )}
 
-          <div className="text-center bg-background-counter rounded-lg py-4">
-            <div className="relative inline-block">
-              <p className="text-6xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
-                88:88:88
-              </p>
-              <p className="absolute inset-0 text-6xl font-semibold font-dseg">
-                {countToShow}
-              </p>
+          <div className="flex bg-background-counter rounded-lg border border-black p-2">
+            <div className="flex-5">
+              <div>
+                <LcdText text="Ready" enabled={!activeRecord} />
+                <LcdText
+                  text="Recording..."
+                  enabled={!!activeRecord && !activeRecord.isAuto}
+                />
+                <LcdText
+                  text="AutoRecording..."
+                  enabled={!!activeRecord && activeRecord.isAuto}
+                />
+              </div>
+            </div>
+            <div className="grow-5 flex items-center justify-center flex-col">
+              <div className="relative inline-block">
+                <p className="text-6xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
+                  88:88:88
+                </p>
+                <p className="absolute inset-0 text-6xl font-semibold font-dseg">
+                  {countToShow}
+                </p>
+              </div>
+            </div>
+            <div className="flex-5">
+              <LcdText text="Running Proc" enabled={true} />
+              <div className="relative inline-block">
+                <p className="text-3xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
+                  88888
+                </p>
+                <p className="absolute inset-0 text-3xl font-semibold font-dseg">
+                  {(runningProcesses[0]?.split(/[/\\]/)?.pop() || "-").padStart(
+                    5,
+                    "!",
+                  )}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -267,11 +294,6 @@ export default function App() {
               placeholder="例: 仕様書の作成"
             />
           </div>
-
-          <p className="text-xs text-muted-foreground">
-            状態: {activeRecord ? "進行中" : "停止中"} / 自動打刻:
-            {autoTrackEnabled ? " 有効" : " 無効"}
-          </p>
 
           {runningProcesses.length > 0 && (
             <div className="space-y-1">
@@ -290,5 +312,18 @@ export default function App() {
         </>
       )}
     </section>
+  );
+}
+
+function LcdText({ text, enabled }: { text: string; enabled: boolean }) {
+  return (
+    <div>
+      <div className="relative inline-block">
+        <p className="text-sm text-off-counter translate-x-[2px] translate-y-[2px]">
+          {text}
+        </p>
+        {enabled && <p className="absolute inset-0 text-sm">{text}</p>}
+      </div>
+    </div>
   );
 }

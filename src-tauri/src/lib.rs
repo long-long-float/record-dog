@@ -118,6 +118,8 @@ pub fn run() {
             search_processes
         ])
         .setup(|app| {
+            println!("Database path: {:?}", app.path().resolve("", tauri::path::BaseDirectory::AppConfig));
+
             let show = MenuItem::with_id(app, "show", "表示", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "終了", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
