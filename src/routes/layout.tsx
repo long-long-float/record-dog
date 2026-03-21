@@ -14,9 +14,9 @@ export default function Layout() {
         <div className="m-4">
           <SidebarTrigger />
         </div>
-        <main className="p-4 md:p-6">
+        <section className="p-4 md:p-6">
           <Outlet />
-        </main>
+        </section>
       </SidebarInset>
     </SidebarProvider>
   );
