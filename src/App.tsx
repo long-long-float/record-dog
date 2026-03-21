@@ -46,7 +46,6 @@ export default function App() {
   const [description, setDescription] = useState("");
   const [activeRecord, setActiveRecord] = useState<TimeRecord | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const [showDots, setShowDots] = useState(true);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(false);
   const [runningProcesses, setRunningProcesses] = useState<string[]>([]);
 
@@ -54,6 +53,33 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const appWindow = useMemo(() => getCurrentWindow(), []);
   const [baseWindowTitle] = useState("Record Dog");
+
+  const [displayCount, setDisplayCount] = useState(0);
+
+  const runningProcessNameForLcd = useMemo(() => {
+    const runningProcessName =
+      runningProcesses[0]?.split(/[/\\]/)?.pop()?.replace(/ /g, "!") || "-";
+
+    if (runningProcessName.length <= 5) {
+      return runningProcessName.padStart(5, "!");
+    } else {
+      const start = displayCount % (runningProcessName.length + 1); // including a separator;
+      return `${runningProcessName}!${runningProcessName}`.slice(
+        start,
+        start + 5,
+      );
+    }
+  }, [displayCount, runningProcesses]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setDisplayCount((prev) => (prev + 1) % 1000);
+    }, 500);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -106,7 +132,6 @@ export default function App() {
     setElapsed(getElapsed(activeRecord));
     const interval = window.setInterval(() => {
       setElapsed(getElapsed(activeRecord));
-      setShowDots((prev) => !prev);
     }, 1000);
 
     return () => {
@@ -171,8 +196,8 @@ export default function App() {
   }, [autoTrackEnabled]);
 
   const [countLabel, countToShow] = useMemo(() => {
-    return formatDuration(elapsed, showDots);
-  }, [elapsed, showDots]);
+    return formatDuration(elapsed, displayCount % 2 === 0);
+  }, [elapsed, displayCount]);
 
   useEffect(() => {
     const nextTitle = activeRecord
@@ -266,16 +291,13 @@ export default function App() {
               </div>
             </div>
             <div className="flex-5">
-              <LcdText text="Running Proc" enabled={true} />
+              <LcdText text="Running Process" enabled={true} />
               <div className="relative inline-block">
                 <p className="text-3xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
                   88888
                 </p>
                 <p className="absolute inset-0 text-3xl font-semibold font-dseg">
-                  {(runningProcesses[0]?.split(/[/\\]/)?.pop() || "-").padStart(
-                    5,
-                    "!",
-                  )}
+                  {runningProcessNameForLcd}
                 </p>
               </div>
             </div>
