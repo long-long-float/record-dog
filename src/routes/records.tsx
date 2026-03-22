@@ -5,7 +5,9 @@ import type { TimeRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
+const DAY_IN_MILLISECONDS = DAY_IN_SECONDS * 1000;
 const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
+const MAX_WEEK_DAY_INDEX = 6;
 
 type DaySummary = {
   date: Date;
@@ -29,8 +31,9 @@ function addDays(date: Date, days: number): Date {
 
 function startOfWeek(date: Date): Date {
   const dayStart = startOfDay(date);
-  const diff = (dayStart.getDay() + 6) % 7;
-  return addDays(dayStart, -diff);
+  const offsetFromMonday =
+    dayStart.getDay() === 0 ? MAX_WEEK_DAY_INDEX : dayStart.getDay() - 1;
+  return addDays(dayStart, -offsetFromMonday);
 }
 
 function isSameDay(left: Date, right: Date): boolean {
@@ -82,7 +85,7 @@ function formatDayLabel(date: Date): string {
 }
 
 function formatWeekLabel(weekStart: Date): string {
-  const weekEnd = addDays(weekStart, 6);
+  const weekEnd = addDays(weekStart, MAX_WEEK_DAY_INDEX);
   const formatter = new Intl.DateTimeFormat("ja-JP", {
     year: "numeric",
     month: "numeric",
@@ -90,6 +93,33 @@ function formatWeekLabel(weekStart: Date): string {
   });
 
   return `${formatter.format(weekStart)} - ${formatter.format(weekEnd)}`;
+}
+
+function createEmptyDaySummary(date: Date): DaySummary {
+  const startTime = Math.floor(date.getTime() / 1000);
+
+  return {
+    date,
+    startTime,
+    endTime: startTime + DAY_IN_SECONDS,
+    totalSeconds: 0,
+    recordCount: 0,
+  };
+}
+
+function getCalendarDayDifference(date: Date, baseDate: Date): number {
+  const dateUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const baseDateUtc = Date.UTC(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate(),
+  );
+
+  return Math.floor((dateUtc - baseDateUtc) / DAY_IN_MILLISECONDS);
+}
+
+function getWeekDayIndex(date: Date): number {
+  return getCalendarDayDifference(date, startOfWeek(date));
 }
 
 export default function RecordsPage() {
@@ -145,13 +175,16 @@ export default function RecordsPage() {
 
   const daySummaries = useMemo<DaySummary[]>(() => {
     return weekDays.map((date) => {
-      const startTime = Math.floor(date.getTime() / 1000);
-      const endTime = startTime + DAY_IN_SECONDS;
+      const emptySummary = createEmptyDaySummary(date);
       let totalSeconds = 0;
       let recordCount = 0;
 
       for (const record of records) {
-        const overlap = getRecordOverlapSeconds(record, startTime, endTime);
+        const overlap = getRecordOverlapSeconds(
+          record,
+          emptySummary.startTime,
+          emptySummary.endTime,
+        );
 
         if (overlap > 0) {
           totalSeconds += overlap;
@@ -160,27 +193,22 @@ export default function RecordsPage() {
       }
 
       return {
-        date,
-        startTime,
-        endTime,
+        ...emptySummary,
         totalSeconds,
         recordCount,
       };
     });
   }, [records, weekDays]);
 
-  const selectedDaySummary = useMemo(() => {
+  const selectedDaySummary = useMemo<DaySummary>(() => {
     return (
       daySummaries.find((summary) => isSameDay(summary.date, selectedDate)) ??
-      daySummaries[0]
+      daySummaries[0] ??
+      createEmptyDaySummary(weekStart)
     );
-  }, [daySummaries, selectedDate]);
+  }, [daySummaries, selectedDate, weekStart]);
 
   const selectedDayRecords = useMemo(() => {
-    if (!selectedDaySummary) {
-      return [];
-    }
-
     return records.filter(
       (record) =>
         getRecordOverlapSeconds(
@@ -192,15 +220,15 @@ export default function RecordsPage() {
   }, [records, selectedDaySummary]);
 
   const moveWeek = (offsetWeeks: number) => {
-    setWeekStart((current) => {
-      const nextWeekStart = addDays(current, offsetWeeks * 7);
-      const selectedOffset = Math.round(
-        (selectedDate.getTime() - current.getTime()) / (1000 * 60 * 60 * 24),
-      );
-      const normalizedOffset = Math.min(6, Math.max(0, selectedOffset));
-      setSelectedDate(addDays(nextWeekStart, normalizedOffset));
-      return nextWeekStart;
-    });
+    const nextWeekStart = addDays(weekStart, offsetWeeks * 7);
+    const selectedOffset = getWeekDayIndex(selectedDate);
+    const normalizedOffset = Math.min(
+      MAX_WEEK_DAY_INDEX,
+      Math.max(0, selectedOffset),
+    );
+
+    setWeekStart(nextWeekStart);
+    setSelectedDate(addDays(nextWeekStart, normalizedOffset));
   };
 
   return (
@@ -217,7 +245,7 @@ export default function RecordsPage() {
           <Button variant="outline" size="sm" onClick={() => moveWeek(-1)}>
             前の週
           </Button>
-          <p className="min-w-52 text-center text-sm text-muted-foreground">
+          <p className="w-52 text-center text-sm text-muted-foreground">
             {formatWeekLabel(weekStart)}
           </p>
           <Button variant="outline" size="sm" onClick={() => moveWeek(1)}>
