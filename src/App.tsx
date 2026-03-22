@@ -149,7 +149,8 @@ export default function App() {
         try {
           const config = await getProcessConfig();
 
-          const hasActiveRecord = !!(await getActiveRecord());
+          const currentActiveRecord = await getActiveRecord();
+          const hasActiveRecord = !!currentActiveRecord;
           const newRunningProcesses: string[] = [];
           for (const exePath of config.executablePathes) {
             if (!exePath) {
@@ -177,7 +178,10 @@ export default function App() {
             const refreshed = await getActiveRecord();
             setActiveRecord(refreshed);
             setElapsed(getElapsed(refreshed));
-          } else if (newRunningProcesses.length === 0 && hasActiveRecord) {
+          } else if (
+            newRunningProcesses.length === 0 &&
+            currentActiveRecord?.isAuto
+          ) {
             await stopActiveRecord();
             setActiveRecord(null);
             setElapsed(0);
