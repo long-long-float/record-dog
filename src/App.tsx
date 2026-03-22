@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -53,6 +53,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const appWindow = useMemo(() => getCurrentWindow(), []);
   const [baseWindowTitle] = useState("Record Dog");
+  const isClosingRef = useRef(false);
 
   const [displayCount, setDisplayCount] = useState(0);
 
@@ -206,6 +207,50 @@ export default function App() {
 
     void appWindow.setTitle(nextTitle);
   }, [activeRecord, appWindow, baseWindowTitle, countLabel]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    const listenCloseRequest = async () => {
+      unlisten = await appWindow.onCloseRequested(async (event) => {
+        if (isClosingRef.current || !activeRecord) {
+          return;
+        }
+
+        event.preventDefault();
+
+        try {
+          setError(null);
+          await stopActiveRecord();
+
+          if (cancelled) {
+            return;
+          }
+
+          setActiveRecord(null);
+          setElapsed(0);
+          isClosingRef.current = true;
+          await appWindow.close();
+        } catch (e) {
+          if (cancelled) {
+            return;
+          }
+
+          const message =
+            e instanceof Error ? e.message : "アプリ終了時の保存に失敗しました。";
+          setError(message);
+        }
+      });
+    };
+
+    void listenCloseRequest();
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [activeRecord, appWindow]);
 
   const handleManualStart = async () => {
     try {
