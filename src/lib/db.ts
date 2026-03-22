@@ -21,6 +21,10 @@ type ProcessConfigRow = {
   window_title: string;
 };
 
+type TableInfoRow = {
+  name: string;
+};
+
 export type AddProcessConfigResult = {
   inserted: boolean;
   item: ProcessConfigListItem;
@@ -62,13 +66,17 @@ async function getDb(): Promise<Database> {
         )
       `);
 
-      try {
+      const processConfigColumns = await db.select<TableInfoRow[]>(
+        "PRAGMA table_info(process_config)",
+      );
+
+      if (
+        !processConfigColumns.some((column) => column.name === "window_title")
+      ) {
         await db.execute(`
           ALTER TABLE process_config
           ADD COLUMN window_title TEXT NOT NULL DEFAULT ''
         `);
-      } catch {
-        // The column already exists in databases created with the latest schema.
       }
 
       await db.execute(`

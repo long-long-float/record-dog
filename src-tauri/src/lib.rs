@@ -24,6 +24,7 @@ struct ProcessSearchResult {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 struct ProcessSearchItem {
+    pid: u32,
     process_name: String,
     executable_path: String,
 }
@@ -67,6 +68,8 @@ fn process_window_titles(pid: Pid) -> Vec<String> {
     }
 
     unsafe extern "system" fn collect_window_titles(hwnd: Hwnd, l_param: LParam) -> Bool {
+        // SAFETY: `l_param` is created from `&mut WindowSearch` immediately before calling
+        // `EnumWindows`, and the callback is only invoked during that synchronous call.
         let search = unsafe { &mut *(l_param as *mut WindowSearch) };
         let mut process_id = 0;
 
@@ -119,21 +122,26 @@ fn process_window_titles(pid: Pid) -> Vec<String> {
 fn process_window_titles(pid: Pid) -> Vec<String> {
     use std::process::Command;
 
-    let script = format!(
-        r#"tell application "System Events"
-set windowNames to {{}}
-repeat with matchingProcess in (every process whose unix id is {pid})
+    let output = match Command::new("osascript")
+        .arg("-e")
+        .arg(
+            r#"on run argv
+set targetPid to item 1 of argv as integer
+tell application "System Events"
+set windowNames to {}
+repeat with matchingProcess in (every process whose unix id is targetPid)
     try
         set windowNames to windowNames & (name of every window of matchingProcess)
     end try
 end repeat
 set AppleScript's text item delimiters to linefeed
 return windowNames as text
-end tell"#,
-        pid = pid.as_u32()
-    );
-
-    let output = match Command::new("osascript").arg("-e").arg(script).output() {
+end tell
+end run"#,
+        )
+        .arg(pid.as_u32().to_string())
+        .output()
+    {
         Ok(output) if output.status.success() => output,
         _ => return Vec::new(),
     };
@@ -191,6 +199,7 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
             let process_name = process.name().to_string_lossy().to_string();
             if process_name.to_lowercase().contains(&normalized) {
                 process.exe().map(|path| ProcessSearchItem {
+                    pid: process.pid().as_u32(),
                     process_name,
                     executable_path: path.to_string_lossy().to_string(),
                 })

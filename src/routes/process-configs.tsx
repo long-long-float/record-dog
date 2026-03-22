@@ -23,6 +23,7 @@ import { addProcessConfig, listProcessConfigs } from "@/lib/db";
 import type { ProcessConfigListItem } from "@/lib/types";
 
 type ProcessSearchItem = {
+  pid: number;
   process_name: string;
   executable_path: string;
 };
@@ -31,6 +32,8 @@ type ProcessSearchResult = {
   query: string;
   processes: ProcessSearchItem[];
 };
+
+const SELECT_PROCESS_ERROR = "追加するプロセスを選択してください。";
 
 export default function ProcessConfigsPage() {
   const [configs, setConfigs] = useState<ProcessConfigListItem[]>([]);
@@ -132,14 +135,14 @@ export default function ProcessConfigsPage() {
 
   const handleAddProcess = async () => {
     if (!searchResult || selectedProcessIndex === null) {
-      setAddError("追加するプロセスを選択してください。");
+      setAddError(SELECT_PROCESS_ERROR);
       return;
     }
 
     const process = searchResult.processes[selectedProcessIndex];
 
     if (!process) {
-      setAddError("追加するプロセスを選択してください。");
+      setAddError(SELECT_PROCESS_ERROR);
       return;
     }
 
@@ -252,7 +255,7 @@ export default function ProcessConfigsPage() {
                         </TableHeader>
                         <TableBody>
                           {searchResult.processes.map((process, index) => {
-                            const key = `${process.process_name}-${process.executable_path}-${index}`;
+                            const key = `${process.pid}-${process.executable_path}`;
 
                             return (
                               <TableRow
@@ -274,7 +277,7 @@ export default function ProcessConfigsPage() {
                                   <input
                                     type="radio"
                                     name="process-search-result"
-                                    aria-label={`${process.process_name} を選択`}
+                                    aria-label={`${process.process_name} / ${process.executable_path} を選択`}
                                     checked={selectedProcessIndex === index}
                                     onChange={() => {
                                       setSelectedProcessIndex(index);
