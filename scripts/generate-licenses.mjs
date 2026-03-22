@@ -14,6 +14,8 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const outputDir = path.join(rootDir, "public", "generated");
 const outputFile = path.join(outputDir, "licenses.txt");
 const headerFile = path.join(rootDir, "src", "assets", "license-header.txt");
+const GENERATED_LICENSES_TITLE =
+  "Record Dog で使用しているライブラリのライセンス一覧です。";
 
 function getPnpmInvocation() {
   if (process.env.npm_execpath) {
@@ -127,14 +129,16 @@ for (const packageGroup of Object.values(licenses)) {
   }
 }
 
-const header = existsSync(headerFile) ? readFileSync(headerFile, "utf8").trim() : "";
+const header = existsSync(headerFile)
+  ? readFileSync(headerFile, "utf8").trim() || null
+  : null;
 const sections = Array.from(groupedSections.values()).sort((left, right) =>
   left.packages[0].localeCompare(right.packages[0]),
 );
 
 const content = [
   header,
-  "Record Dog で使用しているライブラリのライセンス一覧です。",
+  GENERATED_LICENSES_TITLE,
   "",
   ...sections.map((section, index) =>
     [

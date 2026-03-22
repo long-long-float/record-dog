@@ -17,6 +17,8 @@ import {
   setAutoTrackEnabled,
 } from "@/lib/settings";
 
+const LICENSE_LOAD_ERROR_MESSAGE = "ライセンス情報の読み込みに失敗しました。";
+
 export default function OptionsPage() {
   const [autoStartEnabled, setAutoStart] = useState(false);
   const [autoTrackEnabled, setAutoTrack] = useState(false);
@@ -105,7 +107,9 @@ export default function OptionsPage() {
   const handleLicenseDialogOpenChange = (open: boolean) => {
     setIsLicenseDialogOpen(open);
 
-    if (!open || licenseText || licenseLoading) {
+    const shouldSkipLicenseFetch = !open || !!licenseText || licenseLoading;
+
+    if (shouldSkipLicenseFetch) {
       return;
     }
 
@@ -119,15 +123,13 @@ export default function OptionsPage() {
         );
 
         if (!response.ok) {
-          throw new Error("ライセンス情報の読み込みに失敗しました。");
+          throw new Error(LICENSE_LOAD_ERROR_MESSAGE);
         }
 
         setLicenseText(await response.text());
       } catch (e) {
         const message =
-          e instanceof Error
-            ? e.message
-            : "ライセンス情報の読み込みに失敗しました。";
+          e instanceof Error ? e.message : LICENSE_LOAD_ERROR_MESSAGE;
         setLicenseError(message);
       } finally {
         setLicenseLoading(false);
@@ -161,7 +163,7 @@ export default function OptionsPage() {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="max-h-[70vh] overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs whitespace-pre-wrap break-words">
+              <div className="max-h-[70vh] overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs">
                 {licenseLoading && (
                   <p className="font-sans text-sm text-muted-foreground">
                     読み込み中...
@@ -173,7 +175,7 @@ export default function OptionsPage() {
                   </p>
                 )}
                 {!licenseLoading && !licenseError && licenseText && (
-                  <pre className="font-mono whitespace-pre-wrap break-words">
+                  <pre className="whitespace-pre-wrap break-words">
                     {licenseText}
                   </pre>
                 )}
