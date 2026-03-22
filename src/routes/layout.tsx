@@ -8,16 +8,15 @@ import {
 
 export default function Layout() {
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={false}>
       <AppSidebar />
       <SidebarInset>
-        <header className="flex h-12 items-center gap-2 border-b px-4">
+        <div className="m-4">
           <SidebarTrigger />
-          <span className="text-sm text-muted-foreground">Record Dog</span>
-        </header>
-        <main className="flex-1 p-4 md:p-6">
+        </div>
+        <section className="p-4 md:p-6">
           <Outlet />
-        </main>
+        </section>
       </SidebarInset>
     </SidebarProvider>
   );

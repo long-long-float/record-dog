@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,20 +11,14 @@ import {
 } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import type { TimeRecord } from "@/lib/types";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "./components/ui/table";
+import { Table, TableBody, TableCell, TableRow } from "./components/ui/table";
 
 type AutoPunchDecision = {
   action: "start" | "stop" | "none";
   process_name: string | null;
 };
 
-function formatDuration(seconds: number): string {
+function formatDuration(seconds: number, showDots: boolean): [string, string] {
   const hh = Math.floor(seconds / 3600)
     .toString()
     .padStart(2, "0");
@@ -34,7 +29,8 @@ function formatDuration(seconds: number): string {
     .toString()
     .padStart(2, "0");
 
-  return `${hh}:${mm}:${ss}`;
+  const dot = showDots ? ":" : " ";
+  return [`${hh}:${mm}:${ss}`, `${hh}${dot}${mm}${dot}${ss}`];
 }
 
 function getElapsed(activeRecord: TimeRecord | null): number {
@@ -55,6 +51,35 @@ export default function App() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const appWindow = useMemo(() => getCurrentWindow(), []);
+  const [baseWindowTitle] = useState("Record Dog");
+
+  const [displayCount, setDisplayCount] = useState(0);
+
+  const runningProcessNameForLcd = useMemo(() => {
+    const runningProcessName =
+      runningProcesses[0]?.split(/[/\\]/)?.pop()?.replace(/ /g, "!") || "-";
+
+    if (runningProcessName.length <= 5) {
+      return runningProcessName.padStart(5, "!");
+    } else {
+      const start = displayCount % (runningProcessName.length + 1); // including a separator;
+      return `${runningProcessName}!${runningProcessName}`.slice(
+        start,
+        start + 5,
+      );
+    }
+  }, [displayCount, runningProcesses]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setDisplayCount((prev) => (prev + 1) % 1000);
+    }, 500);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -147,7 +172,7 @@ export default function App() {
             const autoDescription = newRunningProcesses
               .map((path) => path.split(/[/\\]/).pop() || path)
               .join(", ");
-            await startRecord(autoDescription);
+            await startRecord(autoDescription, true);
 
             const refreshed = await getActiveRecord();
             setActiveRecord(refreshed);
@@ -170,12 +195,22 @@ export default function App() {
     };
   }, [autoTrackEnabled]);
 
-  const countLabel = useMemo(() => formatDuration(elapsed), [elapsed]);
+  const [countLabel, countToShow] = useMemo(() => {
+    return formatDuration(elapsed, displayCount % 2 === 0);
+  }, [elapsed, displayCount]);
+
+  useEffect(() => {
+    const nextTitle = activeRecord
+      ? `${countLabel} - ${baseWindowTitle}`
+      : baseWindowTitle;
+
+    void appWindow.setTitle(nextTitle);
+  }, [activeRecord, appWindow, baseWindowTitle, countLabel]);
 
   const handleManualStart = async () => {
     try {
       setError(null);
-      await startRecord(description);
+      await startRecord(description, false);
       const current = await getActiveRecord();
       setActiveRecord(current);
       setElapsed(getElapsed(current));
@@ -201,13 +236,6 @@ export default function App() {
 
   return (
     <section className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">打刻</h1>
-        <p className="text-sm text-muted-foreground">
-          手動打刻またはプロセス監視による自動打刻を行います。
-        </p>
-      </header>
-
       {loading && (
         <p className="text-sm text-muted-foreground">読み込み中...</p>
       )}
@@ -216,71 +244,108 @@ export default function App() {
         <>
           {error && <p className="text-sm text-destructive">{error}</p>}
 
-          <div className="grid gap-4">
-            <article className="space-y-4 rounded-lg border p-4">
+          {!activeRecord ? (
+            <Button
+              className="w-full"
+              variant="destructive"
+              onClick={() => void handleManualStart()}
+            >
+              記録開始
+            </Button>
+          ) : activeRecord.isAuto ? (
+            <Button className="w-full" variant="destructive" disabled={true}>
+              記録終了するには、実行中のプロセスを終了してください
+            </Button>
+          ) : (
+            <Button
+              className="w-full"
+              variant="destructive"
+              onClick={() => void handleManualStop()}
+            >
+              記録終了
+            </Button>
+          )}
+
+          <div className="flex bg-background-counter rounded-lg border border-black p-2">
+            <div className="flex-5">
               <div>
-                <p className="text-sm text-muted-foreground">経過時間</p>
-                <p className="text-3xl font-semibold tabular-nums">
-                  {countLabel}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  onClick={() => void handleManualStart()}
-                  disabled={!!activeRecord}
-                >
-                  開始
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => void handleManualStop()}
-                  disabled={!activeRecord}
-                >
-                  終了
-                </Button>
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="task-description"
-                  className="text-sm font-medium"
-                >
-                  タスク説明
-                </label>
-                <Input
-                  id="task-description"
-                  value={description}
-                  onChange={(event) => {
-                    setDescription(event.currentTarget.value);
-                  }}
-                  placeholder="例: 仕様書の作成"
+                <LcdText text="Ready" enabled={!activeRecord} />
+                <LcdText
+                  text="Recording..."
+                  enabled={!!activeRecord && !activeRecord.isAuto}
+                />
+                <LcdText
+                  text="AutoRecording..."
+                  enabled={!!activeRecord && activeRecord.isAuto}
                 />
               </div>
-
-              <p className="text-xs text-muted-foreground">
-                状態: {activeRecord ? "進行中" : "停止中"} / 自動打刻:
-                {autoTrackEnabled ? " 有効" : " 無効"}
-              </p>
-
-              {runningProcesses.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">実行中のプロセス</p>
-                  <Table>
-                    <TableBody>
-                      {runningProcesses.map((proc) => (
-                        <TableRow key={proc}>
-                          <TableCell>{proc}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </article>
+            </div>
+            <div className="grow-5 flex items-center justify-center flex-col">
+              <div className="relative inline-block">
+                <p className="text-6xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
+                  88:88:88
+                </p>
+                <p className="absolute inset-0 text-6xl font-semibold font-dseg">
+                  {countToShow}
+                </p>
+              </div>
+            </div>
+            <div className="flex-5">
+              <LcdText text="Running Process" enabled={true} />
+              <div className="relative inline-block">
+                <p className="text-3xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
+                  88888
+                </p>
+                <p className="absolute inset-0 text-3xl font-semibold font-dseg">
+                  {runningProcessNameForLcd}
+                </p>
+              </div>
+            </div>
           </div>
+
+          <div className="space-y-1">
+            <label htmlFor="task-description" className="text-sm font-medium">
+              タスク説明
+            </label>
+            <Input
+              id="task-description"
+              value={description}
+              onChange={(event) => {
+                setDescription(event.currentTarget.value);
+              }}
+              placeholder="例: 仕様書の作成"
+            />
+          </div>
+
+          {runningProcesses.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium">実行中のプロセス</p>
+              <Table>
+                <TableBody>
+                  {runningProcesses.map((proc) => (
+                    <TableRow key={proc}>
+                      <TableCell>{proc}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </>
       )}
     </section>
+  );
+}
+
+function LcdText({ text, enabled }: { text: string; enabled: boolean }) {
+  return (
+    <div>
+      <div className="relative inline-block">
+        <p className="text-sm text-off-counter translate-x-[2px] translate-y-[2px]">
+          {text}
+        </p>
+        {enabled && <p className="absolute inset-0 text-sm">{text}</p>}
+      </div>
+    </div>
   );
 }

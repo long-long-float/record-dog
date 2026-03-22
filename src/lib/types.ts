@@ -3,6 +3,7 @@ export type TimeRecord = {
   startTime: number;
   endTime: number | null;
   description: string;
+  isAuto: boolean;
 };
 
 export type ProcessConfig = {

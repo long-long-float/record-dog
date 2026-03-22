@@ -92,6 +92,7 @@ export default function RecordsPage() {
                 <th className="px-3 py-2">開始</th>
                 <th className="px-3 py-2">終了</th>
                 <th className="px-3 py-2">作業時間</th>
+                <th className="px-3 py-2">記録種別</th>
                 <th className="px-3 py-2">説明</th>
               </tr>
             </thead>
@@ -108,6 +109,9 @@ export default function RecordsPage() {
                   </td>
                   <td className="px-3 py-2">
                     {formatDuration(record.startTime, record.endTime)}
+                  </td>
+                  <td className="px-3 py-2">
+                    {record.isAuto ? "自動" : "手動"}
                   </td>
                   <td className="px-3 py-2">{record.description || "-"}</td>
                 </tr>
