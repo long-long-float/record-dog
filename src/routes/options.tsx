@@ -1,5 +1,15 @@
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   loadSettings,
@@ -12,6 +22,10 @@ export default function OptionsPage() {
   const [autoTrackEnabled, setAutoTrack] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isLicenseDialogOpen, setIsLicenseDialogOpen] = useState(false);
+  const [licenseText, setLicenseText] = useState<string | null>(null);
+  const [licenseLoading, setLicenseLoading] = useState(false);
+  const [licenseError, setLicenseError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -88,13 +102,87 @@ export default function OptionsPage() {
     }
   };
 
+  const handleLicenseDialogOpenChange = (open: boolean) => {
+    setIsLicenseDialogOpen(open);
+
+    if (!open || licenseText || licenseLoading) {
+      return;
+    }
+
+    void (async () => {
+      try {
+        setLicenseLoading(true);
+        setLicenseError(null);
+
+        const response = await fetch(
+          new URL("generated/licenses.txt", window.location.href),
+        );
+
+        if (!response.ok) {
+          throw new Error("ライセンス情報の読み込みに失敗しました。");
+        }
+
+        setLicenseText(await response.text());
+      } catch (e) {
+        const message =
+          e instanceof Error
+            ? e.message
+            : "ライセンス情報の読み込みに失敗しました。";
+        setLicenseError(message);
+      } finally {
+        setLicenseLoading(false);
+      }
+    })();
+  };
+
   return (
     <section className="space-y-5">
       <header>
-        <h1 className="text-2xl font-semibold">オプション</h1>
-        <p className="text-sm text-muted-foreground">
-          自動起動と自動打刻の有効/無効を設定できます。
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold">オプション</h1>
+            <p className="text-sm text-muted-foreground">
+              自動起動と自動打刻の有効/無効を設定できます。
+            </p>
+          </div>
+
+          <Dialog
+            open={isLicenseDialogOpen}
+            onOpenChange={handleLicenseDialogOpenChange}
+          >
+            <DialogTrigger asChild>
+              <Button variant="outline">ライセンス</Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-3xl">
+              <DialogHeader>
+                <DialogTitle>ライセンス</DialogTitle>
+                <DialogDescription>
+                  Record Dog で使用しているライブラリのライセンスを表示します。
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="max-h-[70vh] overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs whitespace-pre-wrap break-words">
+                {licenseLoading && (
+                  <p className="font-sans text-sm text-muted-foreground">
+                    読み込み中...
+                  </p>
+                )}
+                {licenseError && (
+                  <p className="font-sans text-sm text-destructive">
+                    {licenseError}
+                  </p>
+                )}
+                {!licenseLoading && !licenseError && licenseText && (
+                  <pre className="font-mono whitespace-pre-wrap break-words">
+                    {licenseText}
+                  </pre>
+                )}
+              </div>
+
+              <DialogFooter showCloseButton />
+            </DialogContent>
+          </Dialog>
+        </div>
       </header>
 
       {loading && (
