@@ -151,20 +151,21 @@ export default function App() {
 
           const hasActiveRecord = !!(await getActiveRecord());
           const newRunningProcesses: string[] = [];
-          for (const exePath of config.executablePathes) {
-            if (!exePath) {
+          for (const processConfig of config.items) {
+            if (!processConfig.executablePath) {
               continue;
             }
 
             const decision = await invoke<AutoPunchDecision>(
               "detect_auto_punch_action",
               {
-                exePath,
+                exePath: processConfig.executablePath,
+                windowTitle: processConfig.windowTitle,
               },
             );
 
             if (decision.action === "start") {
-              newRunningProcesses.push(exePath);
+              newRunningProcesses.push(processConfig.executablePath);
             }
           }
 
