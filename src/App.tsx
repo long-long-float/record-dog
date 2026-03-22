@@ -144,6 +144,7 @@ export default function App() {
       return;
     }
 
+    // 定期的にプロセスをチェックして、打刻の自動開始/停止を行う
     const interval = window.setInterval(() => {
       void (async () => {
         try {
