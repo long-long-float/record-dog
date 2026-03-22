@@ -1,31 +1,97 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { listRecords } from "@/lib/db";
 import type { TimeRecord } from "@/lib/types";
 
-function formatTimestamp(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleString();
+const DAY_IN_SECONDS = 24 * 60 * 60;
+const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
+
+type DaySummary = {
+  date: Date;
+  startTime: number;
+  endTime: number;
+  totalSeconds: number;
+  recordCount: number;
+};
+
+function startOfDay(date: Date): Date {
+  const next = new Date(date);
+  next.setHours(0, 0, 0, 0);
+  return next;
 }
 
-function formatDuration(startTime: number, endTime: number | null): string {
-  const end = endTime ?? Math.floor(Date.now() / 1000);
-  const seconds = Math.max(0, end - startTime);
-  const hours = Math.floor(seconds / 3600)
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return startOfDay(next);
+}
+
+function formatTimestamp(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
+}
+
+function formatDuration(seconds: number): string {
+  const normalized = Math.max(0, seconds);
+  const hours = Math.floor(normalized / 3600)
     .toString()
     .padStart(2, "0");
-  const minutes = Math.floor((seconds % 3600) / 60)
-    .toString()
-    .padStart(2, "0");
-  const secs = Math.floor(seconds % 60)
+  const minutes = Math.floor((normalized % 3600) / 60)
     .toString()
     .padStart(2, "0");
 
-  return `${hours}:${minutes}:${secs}`;
+  return `${hours}:${minutes}`;
+}
+
+function getRecordDuration(record: TimeRecord): number {
+  const end = record.endTime ?? Math.floor(Date.now() / 1000);
+  return Math.max(0, end - record.startTime);
+}
+
+function getRecordOverlapSeconds(
+  record: TimeRecord,
+  startTime: number,
+  endTime: number,
+): number {
+  const recordEnd = record.endTime ?? Math.floor(Date.now() / 1000);
+  const overlapStart = Math.max(record.startTime, startTime);
+  const overlapEnd = Math.min(recordEnd, endTime);
+
+  return Math.max(0, overlapEnd - overlapStart);
+}
+
+function formatDayLabel(date: Date): string {
+  return `${date.getMonth() + 1}/${date.getDate()} (${WEEKDAY_LABELS[date.getDay()]})`;
+}
+
+function createEmptyDaySummary(date: Date): DaySummary {
+  const startTime = Math.floor(date.getTime() / 1000);
+
+  return {
+    date,
+    startTime,
+    endTime: startTime + DAY_IN_SECONDS,
+    totalSeconds: 0,
+    recordCount: 0,
+  };
+}
+
+function getDateKey(date: Date): string {
+  return `${date.getFullYear()}-${(date.getMonth() + 1)
+    .toString()
+    .padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
 }
 
 export default function RecordsPage() {
+  const today = useMemo(() => startOfDay(new Date()), []);
   const [records, setRecords] = useState<TimeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [visibleMonth, setVisibleMonth] = useState(
+    new Date(today.getFullYear(), today.getMonth(), 1),
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -64,13 +130,83 @@ export default function RecordsPage() {
     };
   }, []);
 
+  const daySummaryMap = useMemo(() => {
+    const map = new Map<string, DaySummary>();
+    const now = Math.floor(Date.now() / 1000);
+
+    for (const record of records) {
+      const recordEnd = record.endTime ?? now;
+
+      if (recordEnd <= record.startTime) {
+        continue;
+      }
+
+      let cursor = startOfDay(new Date(record.startTime * 1000));
+      const lastDate = startOfDay(new Date((recordEnd - 1) * 1000));
+
+      while (cursor.getTime() <= lastDate.getTime()) {
+        const summary = createEmptyDaySummary(cursor);
+        const overlap = getRecordOverlapSeconds(
+          record,
+          summary.startTime,
+          summary.endTime,
+        );
+
+        if (overlap > 0) {
+          const key = getDateKey(cursor);
+          const existing = map.get(key);
+
+          if (existing) {
+            existing.totalSeconds += overlap;
+            existing.recordCount += 1;
+          } else {
+            map.set(key, {
+              ...summary,
+              totalSeconds: overlap,
+              recordCount: 1,
+            });
+          }
+        }
+
+        cursor = addDays(cursor, 1);
+      }
+    }
+
+    return map;
+  }, [records]);
+
+  const selectedDaySummary = useMemo<DaySummary>(() => {
+    return (
+      daySummaryMap.get(getDateKey(selectedDate)) ??
+      createEmptyDaySummary(selectedDate)
+    );
+  }, [daySummaryMap, selectedDate]);
+
+  const selectedDayRecords = useMemo(() => {
+    return records.filter(
+      (record) =>
+        getRecordOverlapSeconds(
+          record,
+          selectedDaySummary.startTime,
+          selectedDaySummary.endTime,
+        ) > 0,
+    );
+  }, [records, selectedDaySummary]);
+
+  const moveToToday = () => {
+    setSelectedDate(today);
+    setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+  };
+
   return (
-    <section className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-semibold">記録一覧</h1>
-        <p className="text-sm text-muted-foreground">
-          開始時刻の新しい順で表示しています。
-        </p>
+    <section className="space-y-6">
+      <header className="space-y-1">
+        <div>
+          <h1 className="text-2xl font-semibold">記録一覧</h1>
+          <p className="text-sm text-muted-foreground">
+            1週間ごとの合計作業時間を表示しています。日付を押すと、その日の記録を確認できます。
+          </p>
+        </div>
       </header>
 
       {loading && (
@@ -78,46 +214,117 @@ export default function RecordsPage() {
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {!loading && !error && records.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          まだ打刻記録はありません。
-        </p>
-      )}
+      {!loading && !error && (
+        <div className="flex gap-6">
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <Button variant="outline" size="sm" onClick={moveToToday}>
+                今日
+              </Button>
+            </div>
 
-      {!loading && !error && records.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full border-collapse text-sm">
-            <thead className="bg-muted/40 text-left">
-              <tr>
-                <th className="px-3 py-2">開始</th>
-                <th className="px-3 py-2">終了</th>
-                <th className="px-3 py-2">作業時間</th>
-                <th className="px-3 py-2">記録種別</th>
-                <th className="px-3 py-2">説明</th>
-              </tr>
-            </thead>
-            <tbody>
-              {records.map((record) => (
-                <tr key={record.id} className="border-t">
-                  <td className="px-3 py-2">
-                    {formatTimestamp(record.startTime)}
-                  </td>
-                  <td className="px-3 py-2">
-                    {record.endTime
-                      ? formatTimestamp(record.endTime)
-                      : "進行中"}
-                  </td>
-                  <td className="px-3 py-2">
-                    {formatDuration(record.startTime, record.endTime)}
-                  </td>
-                  <td className="px-3 py-2">
-                    {record.isAuto ? "自動" : "手動"}
-                  </td>
-                  <td className="px-3 py-2">{record.description || "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            <div className="w-fit rounded-lg border">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={(date) => {
+                  if (!date) {
+                    return;
+                  }
+
+                  setSelectedDate(startOfDay(date));
+                }}
+                month={visibleMonth}
+                onMonthChange={(date) => {
+                  setVisibleMonth(
+                    new Date(date.getFullYear(), date.getMonth(), 1),
+                  );
+                }}
+                captionLayout="dropdown"
+                className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
+                formatters={{
+                  formatMonthDropdown: (date) =>
+                    date.toLocaleString("ja-JP", { month: "long" }),
+                }}
+                components={{
+                  DayButton: ({ children, day, modifiers, ...props }) => {
+                    const summary = daySummaryMap.get(getDateKey(day.date));
+
+                    return (
+                      <CalendarDayButton
+                        day={day}
+                        modifiers={modifiers}
+                        {...props}
+                      >
+                        {children}
+                        {!modifiers.outside && (
+                          <span>
+                            {summary?.totalSeconds
+                              ? formatDuration(summary.totalSeconds)
+                              : "-"}
+                          </span>
+                        )}
+                      </CalendarDayButton>
+                    );
+                  },
+                }}
+              />
+            </div>
+          </div>
+
+          <section className="space-y-4">
+            <header>
+              <h2 className="text-lg font-semibold">
+                {formatDayLabel(selectedDaySummary.date)} の記録
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                合計作業時間: {formatDuration(selectedDaySummary.totalSeconds)}
+              </p>
+            </header>
+
+            {selectedDayRecords.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                この日の記録はありません。
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full border-collapse text-sm">
+                  <thead className="bg-muted/40 text-left">
+                    <tr>
+                      <th className="px-3 py-2">開始</th>
+                      <th className="px-3 py-2">終了</th>
+                      <th className="px-3 py-2">作業時間</th>
+                      <th className="px-3 py-2">記録種別</th>
+                      <th className="px-3 py-2">説明</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedDayRecords.map((record) => (
+                      <tr key={record.id} className="border-t">
+                        <td className="px-3 py-2">
+                          {formatTimestamp(record.startTime)}
+                        </td>
+                        <td className="px-3 py-2">
+                          {record.endTime
+                            ? formatTimestamp(record.endTime)
+                            : "進行中"}
+                        </td>
+                        <td className="px-3 py-2">
+                          {formatDuration(getRecordDuration(record))}
+                        </td>
+                        <td className="px-3 py-2">
+                          {record.isAuto ? "自動" : "手動"}
+                        </td>
+                        <td className="px-3 py-2">
+                          {record.description || "-"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </section>
