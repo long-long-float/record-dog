@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -158,9 +157,6 @@ export default function OptionsPage() {
             <DialogContent className="sm:max-w-3xl">
               <DialogHeader>
                 <DialogTitle>ライセンス</DialogTitle>
-                <DialogDescription>
-                  Record Dog で使用しているライブラリのライセンスを表示します。
-                </DialogDescription>
               </DialogHeader>
 
               <div className="max-h-[70vh] overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs">

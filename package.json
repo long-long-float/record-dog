@@ -4,9 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "prebuild": "tsx scripts/generate-licenses.ts",
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "dev": "tsx scripts/generate-licenses.ts && vite",
+    "build": "tsx scripts/generate-licenses.ts && tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"
   },

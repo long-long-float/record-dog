@@ -18,8 +18,6 @@ const rootDir = path.resolve(
 const outputDir = path.join(rootDir, "public", "generated");
 const outputFile = path.join(outputDir, "licenses.txt");
 const headerFile = path.join(rootDir, "src", "assets", "license-header.txt");
-const GENERATED_LICENSES_TITLE =
-  "Record Dog で使用しているライブラリのライセンス一覧です。";
 
 // Zod schema for package license information
 const PackageSchema = z.object({
@@ -161,13 +159,10 @@ const sections = Array.from(groupedSections.values()).sort((left, right) =>
 
 const content = [
   header,
-  GENERATED_LICENSES_TITLE,
   "",
   ...sections.map((section, index) =>
     [
-      `=== ライセンス ${index + 1} / ${sections.length} ===`,
-      `種類: ${section.licenseName}`,
-      "対象パッケージ:",
+      "===================================================",
       formatPackages(section.packages),
       "",
       section.licenseBody,
