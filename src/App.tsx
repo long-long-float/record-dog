@@ -10,7 +10,7 @@ import {
   stopActiveRecord,
 } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
-import type { TimeRecord } from "@/lib/types";
+import type { ProcessConfigItem, TimeRecord } from "@/lib/types";
 import { Table, TableBody, TableCell, TableRow } from "./components/ui/table";
 
 type AutoPunchDecision = {
@@ -47,7 +47,9 @@ export default function App() {
   const [activeRecord, setActiveRecord] = useState<TimeRecord | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(false);
-  const [runningProcesses, setRunningProcesses] = useState<string[]>([]);
+  const [runningProcesses, setRunningProcesses] = useState<ProcessConfigItem[]>(
+    [],
+  );
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,10 @@ export default function App() {
 
   const runningProcessNameForLcd = useMemo(() => {
     const runningProcessName =
-      runningProcesses[0]?.split(/[/\\]/)?.pop()?.replace(/ /g, "!") || "-";
+      runningProcesses[0]?.executablePath
+        .split(/[/\\]/)
+        ?.pop()
+        ?.replace(/ /g, "!") || "-";
 
     if (runningProcessName.length <= 5) {
       return runningProcessName.padStart(5, "!");
@@ -153,27 +158,32 @@ export default function App() {
 
           const currentActiveRecord = await getActiveRecord();
           const hasActiveRecord = !!currentActiveRecord;
-          const newRunningProcesses: string[] = [];
-          for (const exePath of config.executablePathes) {
-            if (!exePath) {
+          const newRunningProcesses: ProcessConfigItem[] = [];
+          for (const processConfig of config.items) {
+            if (!processConfig.executablePath) {
               continue;
             }
 
             const decision = await invoke<AutoPunchDecision>(
               "detect_auto_punch_action",
               {
-                exePath,
+                exePath: processConfig.executablePath,
+                windowTitle: processConfig.windowTitle,
               },
             );
 
             if (decision.action === "start") {
-              newRunningProcesses.push(exePath);
+              newRunningProcesses.push(processConfig);
             }
           }
 
           if (newRunningProcesses.length > 0 && !hasActiveRecord) {
             const autoDescription = newRunningProcesses
-              .map((path) => path.split(/[/\\]/).pop() || path)
+              .map(
+                (process) =>
+                  process.executablePath.split(/[/\\]/).pop() ||
+                  process.executablePath,
+              )
               .join(", ");
             await startRecord(autoDescription, true);
 
@@ -371,8 +381,9 @@ export default function App() {
               <Table>
                 <TableBody>
                   {runningProcesses.map((proc) => (
-                    <TableRow key={proc}>
-                      <TableCell>{proc}</TableCell>
+                    <TableRow key={proc.executablePath}>
+                      <TableCell>{proc.executablePath}</TableCell>
+                      <TableCell>{proc.windowTitle}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

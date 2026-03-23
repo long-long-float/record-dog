@@ -11,18 +11,30 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { addProcessConfig, listProcessConfigs } from "@/lib/db";
 import type { ProcessConfigListItem } from "@/lib/types";
 
 type ProcessSearchItem = {
+  pid: number;
   process_name: string;
   executable_path: string;
+  window_titles: string[];
 };
 
 type ProcessSearchResult = {
   query: string;
   processes: ProcessSearchItem[];
 };
+
+const SELECT_PROCESS_ERROR = "追加するプロセスを選択してください。";
 
 export default function ProcessConfigsPage() {
   const [configs, setConfigs] = useState<ProcessConfigListItem[]>([]);
@@ -37,6 +49,10 @@ export default function ProcessConfigsPage() {
   );
   const [addError, setAddError] = useState<string | null>(null);
   const [addingPath, setAddingPath] = useState<string | null>(null);
+  const [windowTitle, setWindowTitle] = useState("");
+  const [selectedProcessIndex, setSelectedProcessIndex] = useState<
+    number | null
+  >(null);
 
   useEffect(() => {
     let mounted = true;
@@ -82,6 +98,8 @@ export default function ProcessConfigsPage() {
     setAddError(null);
     setSearchLoading(false);
     setAddingPath(null);
+    setWindowTitle("");
+    setSelectedProcessIndex(null);
   };
 
   const handleSearchProcesses = async () => {
@@ -90,6 +108,7 @@ export default function ProcessConfigsPage() {
     if (!trimmed) {
       setSearchError("プロセス名を入力してください。");
       setSearchResult(null);
+      setSelectedProcessIndex(null);
       return;
     }
 
@@ -103,25 +122,44 @@ export default function ProcessConfigsPage() {
       });
 
       setSearchResult(result);
+      setSelectedProcessIndex(null);
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "プロセス検索に失敗しました。";
       setSearchError(message);
       setSearchResult(null);
+      setSelectedProcessIndex(null);
     } finally {
       setSearchLoading(false);
     }
   };
 
-  const handleAddProcess = async (process: ProcessSearchItem) => {
+  const handleAddProcess = async () => {
+    if (!searchResult || selectedProcessIndex === null) {
+      setAddError(SELECT_PROCESS_ERROR);
+      return;
+    }
+
+    const process = searchResult.processes[selectedProcessIndex];
+
+    if (!process) {
+      setAddError(SELECT_PROCESS_ERROR);
+      return;
+    }
+
     try {
       setAddingPath(process.executable_path);
       setAddError(null);
 
-      const result = await addProcessConfig(process.executable_path);
+      const result = await addProcessConfig(
+        process.executable_path,
+        windowTitle,
+      );
 
       if (!result.inserted) {
-        setAddError("このプロセスは既に登録されています。");
+        setAddError(
+          "このプロセスとウィンドウタイトルの組み合わせは既に登録されています。",
+        );
         return;
       }
 
@@ -165,7 +203,7 @@ export default function ProcessConfigsPage() {
               <DialogHeader>
                 <DialogTitle>プロセス追加</DialogTitle>
                 <DialogDescription>
-                  プロセス名で検索し、追加したい項目をクリックしてください。
+                  プロセス名で検索し、追加したい項目を選択してください。
                 </DialogDescription>
               </DialogHeader>
 
@@ -208,41 +246,96 @@ export default function ProcessConfigsPage() {
                         一致するプロセスはありません。
                       </p>
                     ) : (
-                      <ul>
-                        {searchResult.processes.map((process) => {
-                          const key = `${process.process_name}-${process.executable_path}`;
-                          const isAdding =
-                            addingPath === process.executable_path;
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-12">選択</TableHead>
+                            <TableHead>プロセス名</TableHead>
+                            <TableHead>実行ファイル</TableHead>
+                            <TableHead>ウィンドウタイトル</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {searchResult.processes.map((process, index) => {
+                            const key = `${process.pid}-${process.executable_path}`;
 
-                          return (
-                            <li key={key} className="border-t first:border-t-0">
-                              <button
-                                type="button"
-                                className="w-full px-3 py-2 text-left hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60"
-                                disabled={!!addingPath}
+                            return (
+                              <TableRow
+                                key={key}
+                                className="cursor-pointer"
+                                data-state={
+                                  selectedProcessIndex === index
+                                    ? "selected"
+                                    : undefined
+                                }
                                 onClick={() => {
-                                  void handleAddProcess(process);
+                                  if (!addingPath) {
+                                    setSelectedProcessIndex(index);
+                                    setAddError(null);
+                                  }
                                 }}
                               >
-                                <p className="text-sm font-medium">
-                                  {isAdding
-                                    ? "追加中..."
-                                    : process.process_name}
-                                </p>
-                                <p className="text-xs text-muted-foreground break-all">
+                                <TableCell>
+                                  <input
+                                    type="radio"
+                                    name="process-search-result"
+                                    aria-label={`${process.process_name} / ${process.executable_path} を選択`}
+                                    checked={selectedProcessIndex === index}
+                                    onChange={() => {
+                                      setSelectedProcessIndex(index);
+                                      setAddError(null);
+                                    }}
+                                    disabled={!!addingPath}
+                                  />
+                                </TableCell>
+                                <TableCell>{process.process_name}</TableCell>
+                                <TableCell className="max-w-0 whitespace-normal break-all">
                                   {process.executable_path}
-                                </p>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                                </TableCell>
+                                <TableCell className="max-w-0 whitespace-normal break-all">
+                                  {process.window_titles.length > 0
+                                    ? process.window_titles.join(" / ")
+                                    : "-"}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
                     )}
                   </div>
                 )}
+
+                <div className="grid gap-2">
+                  <label htmlFor="window-title" className="text-sm font-medium">
+                    ウィンドウタイトル (部分一致)
+                  </label>
+                  <Input
+                    id="window-title"
+                    value={windowTitle}
+                    onChange={(event) => {
+                      setWindowTitle(event.currentTarget.value);
+                      setAddError(null);
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    入力した文字列を含むウィンドウタイトルのプロセスに一致します。空欄の場合は実行ファイルのみで判定します。
+                  </p>
+                </div>
               </div>
 
-              <DialogFooter showCloseButton />
+              <DialogFooter showCloseButton>
+                <Button
+                  onClick={() => void handleAddProcess()}
+                  disabled={
+                    selectedProcessIndex === null ||
+                    !!addingPath ||
+                    searchResult?.processes.length === 0
+                  }
+                >
+                  {addingPath ? "追加中..." : "追加"}
+                </Button>
+              </DialogFooter>
             </DialogContent>
           </Dialog>
         </div>
@@ -266,6 +359,7 @@ export default function ProcessConfigsPage() {
               <tr>
                 <th className="px-3 py-2">ID</th>
                 <th className="px-3 py-2">実行ファイル</th>
+                <th className="px-3 py-2">ウィンドウタイトル</th>
               </tr>
             </thead>
             <tbody>
@@ -273,6 +367,7 @@ export default function ProcessConfigsPage() {
                 <tr key={config.id} className="border-t">
                   <td className="px-3 py-2">{config.id}</td>
                   <td className="px-3 py-2">{config.executablePath || "-"}</td>
+                  <td className="px-3 py-2">{config.windowTitle || "-"}</td>
                 </tr>
               ))}
             </tbody>

@@ -18,6 +18,7 @@ type RecordRow = {
 type ProcessConfigRow = {
   id: number;
   executable_path: string;
+  window_title: string;
 };
 
 export type AddProcessConfigResult = {
@@ -56,7 +57,8 @@ async function getDb(): Promise<Database> {
       await db.execute(`
         CREATE TABLE IF NOT EXISTS process_config (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
-          executable_path TEXT NOT NULL DEFAULT ''
+          executable_path TEXT NOT NULL DEFAULT '',
+          window_title TEXT NOT NULL DEFAULT ''
         )
       `);
 
@@ -128,30 +130,36 @@ export async function listRecords(): Promise<TimeRecord[]> {
 export async function getProcessConfig(): Promise<ProcessConfig> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path FROM process_config ORDER BY id ASC",
+    "SELECT id, executable_path, window_title FROM process_config ORDER BY id ASC",
   );
 
   return {
-    executablePathes: rows.map((row) => row.executable_path),
+    items: rows.map((row) => ({
+      executablePath: row.executable_path,
+      windowTitle: row.window_title,
+    })),
   };
 }
 
 export async function listProcessConfigs(): Promise<ProcessConfigListItem[]> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path FROM process_config ORDER BY id ASC",
+    "SELECT id, executable_path, window_title FROM process_config ORDER BY id ASC",
   );
 
   return rows.map((row) => ({
     id: row.id,
     executablePath: row.executable_path,
+    windowTitle: row.window_title,
   }));
 }
 
 export async function addProcessConfig(
   executablePath: string,
+  windowTitle: string,
 ): Promise<AddProcessConfigResult> {
   const normalized = executablePath.trim();
+  const normalizedWindowTitle = windowTitle.trim();
 
   if (!normalized) {
     throw new Error("検索文字列が空です。");
@@ -159,8 +167,8 @@ export async function addProcessConfig(
 
   const db = await getDb();
   const existing = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path FROM process_config WHERE executable_path = ? ORDER BY id ASC LIMIT 1",
-    [normalized],
+    "SELECT id, executable_path, window_title FROM process_config WHERE executable_path = ? AND window_title = ? ORDER BY id ASC LIMIT 1",
+    [normalized, normalizedWindowTitle],
   );
 
   if (existing.length > 0) {
@@ -169,17 +177,19 @@ export async function addProcessConfig(
       item: {
         id: existing[0].id,
         executablePath: existing[0].executable_path,
+        windowTitle: existing[0].window_title,
       },
     };
   }
 
-  await db.execute("INSERT INTO process_config (executable_path) VALUES (?)", [
-    normalized,
-  ]);
+  await db.execute(
+    "INSERT INTO process_config (executable_path, window_title) VALUES (?, ?)",
+    [normalized, normalizedWindowTitle],
+  );
 
   const inserted = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path FROM process_config WHERE executable_path = ? ORDER BY id DESC LIMIT 1",
-    [normalized],
+    "SELECT id, executable_path, window_title FROM process_config WHERE executable_path = ? AND window_title = ? ORDER BY id DESC LIMIT 1",
+    [normalized, normalizedWindowTitle],
   );
 
   if (inserted.length === 0) {
@@ -191,6 +201,7 @@ export async function addProcessConfig(
     item: {
       id: inserted[0].id,
       executablePath: inserted[0].executable_path,
+      windowTitle: inserted[0].window_title,
     },
   };
 }

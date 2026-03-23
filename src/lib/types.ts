@@ -7,12 +7,18 @@ export type TimeRecord = {
 };
 
 export type ProcessConfig = {
-  executablePathes: string[];
+  items: ProcessConfigItem[];
+};
+
+export type ProcessConfigItem = {
+  executablePath: string;
+  windowTitle: string;
 };
 
 export type ProcessConfigListItem = {
   id: number;
   executablePath: string;
+  windowTitle: string;
 };
 
 export type AppSettings = {
