@@ -26,6 +26,7 @@ type ProcessSearchItem = {
   pid: number;
   process_name: string;
   executable_path: string;
+  window_titles: string[];
 };
 
 type ProcessSearchResult = {
@@ -251,6 +252,7 @@ export default function ProcessConfigsPage() {
                             <TableHead className="w-12">選択</TableHead>
                             <TableHead>プロセス名</TableHead>
                             <TableHead>実行ファイル</TableHead>
+                            <TableHead>ウィンドウタイトル</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -289,6 +291,11 @@ export default function ProcessConfigsPage() {
                                 <TableCell>{process.process_name}</TableCell>
                                 <TableCell className="max-w-0 whitespace-normal break-all">
                                   {process.executable_path}
+                                </TableCell>
+                                <TableCell className="max-w-0 whitespace-normal break-all">
+                                  {process.window_titles.length > 0
+                                    ? process.window_titles.join(" / ")
+                                    : "-"}
                                 </TableCell>
                               </TableRow>
                             );

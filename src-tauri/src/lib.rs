@@ -27,6 +27,7 @@ struct ProcessSearchItem {
     pid: u32,
     process_name: String,
     executable_path: String,
+    window_titles: Vec<String>,
 }
 
 fn process_has_matching_window_title(pid: Pid, window_title: &str) -> bool {
@@ -198,10 +199,13 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
         .filter_map(|process| {
             let process_name = process.name().to_string_lossy().to_string();
             if process_name.to_lowercase().contains(&normalized) {
+                let window_titles = process_window_titles(process.pid());
+
                 process.exe().map(|path| ProcessSearchItem {
                     pid: process.pid().as_u32(),
                     process_name,
                     executable_path: path.to_string_lossy().to_string(),
+                    window_titles,
                 })
             } else {
                 None
