@@ -10,7 +10,10 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const rootDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
 const outputDir = path.join(rootDir, "public", "generated");
 const outputFile = path.join(outputDir, "licenses.txt");
 const headerFile = path.join(rootDir, "src", "assets", "license-header.txt");
@@ -31,7 +34,7 @@ function getPnpmInvocation() {
   };
 }
 
-function normalizeLicenseJson(rawOutput) {
+function normalizeLicenseJson(rawOutput: string) {
   const start = rawOutput.indexOf("{");
   const end = rawOutput.lastIndexOf("}");
 
@@ -42,7 +45,7 @@ function normalizeLicenseJson(rawOutput) {
   return JSON.parse(rawOutput.slice(start, end + 1));
 }
 
-function findLicenseFile(packageDir) {
+function findLicenseFile(packageDir: string) {
   if (!packageDir || !existsSync(packageDir)) {
     return null;
   }
@@ -73,7 +76,7 @@ function findLicenseFile(packageDir) {
   return null;
 }
 
-function formatPackages(sectionPackages) {
+function formatPackages(sectionPackages: string[]) {
   return sectionPackages
     .sort((left, right) => left.localeCompare(right))
     .map((packageName) => `- ${packageName}`)
@@ -89,8 +92,11 @@ const licenses = normalizeLicenseJson(
   }),
 );
 
-const groupedSections = new Map();
-const seenPackages = new Set();
+const groupedSections = new Map<
+  string,
+  { licenseName: string; licenseBody: string; packages: string[] }
+>();
+const seenPackages = new Set<string>();
 
 for (const packageGroup of Object.values(licenses)) {
   for (const pkg of packageGroup) {
