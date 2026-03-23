@@ -21,10 +21,6 @@ type ProcessConfigRow = {
   window_title: string;
 };
 
-type TableInfoRow = {
-  name: string;
-};
-
 export type AddProcessConfigResult = {
   inserted: boolean;
   item: ProcessConfigListItem;
