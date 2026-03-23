@@ -66,19 +66,6 @@ async function getDb(): Promise<Database> {
         )
       `);
 
-      const processConfigColumns = await db.select<TableInfoRow[]>(
-        "PRAGMA table_info(process_config)",
-      );
-
-      if (
-        !processConfigColumns.some((column) => column.name === "window_title")
-      ) {
-        await db.execute(`
-          ALTER TABLE process_config
-          ADD COLUMN window_title TEXT NOT NULL DEFAULT ''
-        `);
-      }
-
       await db.execute(`
         INSERT OR IGNORE INTO process_config (id, executable_path)
         VALUES (1, '')
