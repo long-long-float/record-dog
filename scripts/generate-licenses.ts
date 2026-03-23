@@ -160,7 +160,7 @@ const sections = Array.from(groupedSections.values()).sort((left, right) =>
 const content = [
   header,
   "",
-  ...sections.map((section, index) =>
+  ...sections.map((section) =>
     [
       "===================================================",
       formatPackages(section.packages),
