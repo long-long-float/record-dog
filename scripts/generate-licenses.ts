@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 
 const rootDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -19,6 +20,19 @@ const outputFile = path.join(outputDir, "licenses.txt");
 const headerFile = path.join(rootDir, "src", "assets", "license-header.txt");
 const GENERATED_LICENSES_TITLE =
   "Record Dog で使用しているライブラリのライセンス一覧です。";
+
+// Zod schema for package license information
+const PackageSchema = z.object({
+  name: z.string(),
+  versions: z.array(z.string()),
+  paths: z.array(z.string()).optional(),
+  license: z.string().optional(),
+  author: z.string().optional(),
+  homepage: z.string().optional(),
+  description: z.string().optional(),
+});
+
+const LicensesSchema = z.record(z.string(), z.array(PackageSchema));
 
 function getPnpmInvocation() {
   if (process.env.npm_execpath) {
@@ -42,7 +56,10 @@ function normalizeLicenseJson(rawOutput: string) {
     throw new Error("pnpm licenses output could not be parsed.");
   }
 
-  return JSON.parse(rawOutput.slice(start, end + 1));
+  const jsonStr = rawOutput.slice(start, end + 1);
+  const parsed = JSON.parse(jsonStr);
+
+  return LicensesSchema.parse(parsed);
 }
 
 function findLicenseFile(packageDir: string) {
@@ -108,7 +125,7 @@ for (const packageGroup of Object.values(licenses)) {
 
     seenPackages.add(packageId);
 
-    const licenseFile = findLicenseFile(pkg.paths?.[0]);
+    const licenseFile = findLicenseFile(pkg.paths?.[0] || "");
     const licenseBody = licenseFile
       ? readFileSync(licenseFile, "utf8").trim()
       : [
