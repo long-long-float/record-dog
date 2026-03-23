@@ -232,14 +232,12 @@ export default function App() {
           setElapsed(0);
           isClosingRef.current = true;
           await appWindow.close();
-        } catch (e) {
+        } catch (_) {
           if (cancelled) {
             return;
           }
 
-          const message =
-            e instanceof Error ? e.message : "アプリ終了時の保存に失敗しました。";
-          setError(message);
+          // TODO: Log error
         }
       });
     };
