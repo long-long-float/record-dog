@@ -308,11 +308,10 @@ export default function ProcessConfigsPage() {
 
                 <div className="grid gap-2">
                   <label htmlFor="window-title" className="text-sm font-medium">
-                    ウィンドウタイトル
+                    ウィンドウタイトル (部分一致)
                   </label>
                   <Input
                     id="window-title"
-                    placeholder="例: ChatGPT"
                     value={windowTitle}
                     onChange={(event) => {
                       setWindowTitle(event.currentTarget.value);
