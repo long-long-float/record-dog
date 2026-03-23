@@ -11,3 +11,9 @@ RecordDog
 
 https://www.keshikan.net/fonts.html
 ライセンス表記が必要
+
+## ライセンス表示
+
+`pnpm build` の前にライセンステキストを `public/generated/licenses.txt` へ生成します。
+
+ダイアログの先頭に任意の文言を追加したい場合は、`src/assets/license-header.txt` を編集してください。
