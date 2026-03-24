@@ -223,47 +223,47 @@ export default function App() {
     void appWindow.setTitle(nextTitle);
   }, [activeRecord, appWindow, baseWindowTitle, countLabel]);
 
-  useEffect(() => {
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
+  // useEffect(() => {
+  //   let cancelled = false;
+  //   let unlisten: (() => void) | undefined;
 
-    const listenCloseRequest = async () => {
-      unlisten = await appWindow.onCloseRequested(async (event) => {
-        if (isClosingRef.current || !activeRecord) {
-          return;
-        }
+  // const listenCloseRequest = async () => {
+  //   unlisten = await appWindow.onCloseRequested(async (event) => {
+  //     if (isClosingRef.current || !activeRecord) {
+  //       return;
+  //     }
 
-        event.preventDefault();
+  //     event.preventDefault();
 
-        try {
-          setError(null);
-          await stopActiveRecord();
+  //     try {
+  //       setError(null);
+  //       await stopActiveRecord();
 
-          if (cancelled) {
-            return;
-          }
+  //       if (cancelled) {
+  //         return;
+  //       }
 
-          setActiveRecord(null);
-          setElapsed(0);
-          isClosingRef.current = true;
-          await appWindow.close();
-        } catch (_) {
-          if (cancelled) {
-            return;
-          }
+  //       setActiveRecord(null);
+  //       setElapsed(0);
+  //       isClosingRef.current = true;
+  //       await appWindow.close();
+  //     } catch (_) {
+  //       if (cancelled) {
+  //         return;
+  //       }
 
-          // TODO: Log error
-        }
-      });
-    };
+  //       // TODO: Log error
+  //     }
+  //   });
+  // };
 
-    void listenCloseRequest();
+  // void listenCloseRequest();
 
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [activeRecord, appWindow]);
+  //   return () => {
+  //     cancelled = true;
+  //     unlisten?.();
+  //   };
+  // }, [activeRecord, appWindow]);
 
   const handleManualStart = async () => {
     try {
