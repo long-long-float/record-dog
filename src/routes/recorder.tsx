@@ -46,8 +46,6 @@ function getElapsed(activeRecord: TimeRecord | null): number {
 
 type ContextType = {
   activeRecord: TimeRecord | null;
-  elapsed: number;
-  autoTrackEnabled: boolean;
   runningProcesses: ProcessConfigItem[];
   displayCount: number;
   countToShow: string;
@@ -80,7 +78,7 @@ export default function Recorder() {
     const init = async () => {
       const appWindow = getCurrentWindow();
 
-      const tray = await TrayIcon.new({
+      await TrayIcon.new({
         icon: (await defaultWindowIcon()) || undefined,
         menu: await Menu.new({
           items: [
@@ -350,8 +348,6 @@ export default function Recorder() {
       context={
         {
           activeRecord,
-          elapsed,
-          autoTrackEnabled,
           runningProcesses,
           displayCount,
           countToShow,

@@ -1,16 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ContextType, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  getActiveRecord,
-  getProcessConfig,
-  startRecord,
-  stopActiveRecord,
-} from "@/lib/db";
-import { loadSettings } from "@/lib/settings";
-import type { ProcessConfigItem, TimeRecord } from "@/lib/types";
 import { Table, TableBody, TableCell, TableRow } from "./components/ui/table";
 import { useRecorder } from "./routes/recorder";
 
@@ -18,8 +8,6 @@ export default function App() {
   const [description, setDescription] = useState("");
   const {
     activeRecord,
-    elapsed,
-    autoTrackEnabled,
     runningProcesses,
     displayCount,
     countToShow,
