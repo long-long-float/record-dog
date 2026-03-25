@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Layout from "./routes/layout";
 import OptionsPage from "./routes/options";
 import ProcessConfigsPage from "./routes/process-configs";
+import Recorder from "./routes/recorder";
 import RecordsPage from "./routes/records";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
@@ -15,10 +16,12 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
       <TooltipProvider>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/" element={<App />} />
-            <Route path="/records" element={<RecordsPage />} />
-            <Route path="/process-configs" element={<ProcessConfigsPage />} />
-            <Route path="/options" element={<OptionsPage />} />
+            <Route element={<Recorder />}>
+              <Route path="/" element={<App />} />
+              <Route path="/records" element={<RecordsPage />} />
+              <Route path="/process-configs" element={<ProcessConfigsPage />} />
+              <Route path="/options" element={<OptionsPage />} />
+            </Route>
           </Route>
         </Routes>
       </TooltipProvider>

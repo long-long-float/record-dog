@@ -9,6 +9,11 @@
     "sql:default",
     "sql:allow-execute",
     "store:default",
-    "core:window:allow-set-title"
+    "core:window:allow-set-title",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-destroy",
+    "core:app:allow-default-window-icon",
+    "process:default"
   ]
 }
