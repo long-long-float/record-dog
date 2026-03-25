@@ -74,6 +74,7 @@ export default function Recorder() {
   // タスクトレイの初期化やウィンドウのcloseイベントの処理を行う
   useEffect(() => {
     let unlisten: (() => void) | undefined;
+    let cancelled = false;
 
     const init = async () => {
       const appWindow = getCurrentWindow();
@@ -95,7 +96,28 @@ export default function Recorder() {
               id: "quit",
               text: "Quit",
               action: () => {
-                void exit(0);
+                (async () => {
+                  try {
+                    setError(null);
+                    await stopActiveRecord();
+
+                    if (cancelled) {
+                      return;
+                    }
+
+                    setActiveRecord(null);
+                    setElapsed(0);
+                    isClosingRef.current = true;
+
+                    await exit(0);
+                  } catch (_) {
+                    if (cancelled) {
+                      return;
+                    }
+
+                    // TODO: Log error
+                  }
+                })();
               },
             },
           ],
@@ -112,8 +134,6 @@ export default function Recorder() {
       unlisten = await appWindow.onCloseRequested(async (event) => {
         event.preventDefault();
 
-        // TODO: レコードを保存する処理を書く
-
         console.log("Close requested, hiding window instead.");
         await appWindow.hide();
       });
@@ -123,6 +143,7 @@ export default function Recorder() {
 
     return () => {
       unlisten?.();
+      cancelled = true;
     };
   }, []);
 
@@ -273,48 +294,6 @@ export default function Recorder() {
       window.clearInterval(interval);
     };
   }, []);
-
-  // useEffect(() => {
-  //   let cancelled = false;
-  //   let unlisten: (() => void) | undefined;
-
-  // const listenCloseRequest = async () => {
-  //   unlisten = await appWindow.onCloseRequested(async (event) => {
-  //     if (isClosingRef.current || !activeRecord) {
-  //       return;
-  //     }
-
-  //     event.preventDefault();
-
-  //     try {
-  //       setError(null);
-  //       await stopActiveRecord();
-
-  //       if (cancelled) {
-  //         return;
-  //       }
-
-  //       setActiveRecord(null);
-  //       setElapsed(0);
-  //       isClosingRef.current = true;
-  //       await appWindow.close();
-  //     } catch (_) {
-  //       if (cancelled) {
-  //         return;
-  //       }
-
-  //       // TODO: Log error
-  //     }
-  //   });
-  // };
-
-  // void listenCloseRequest();
-
-  //   return () => {
-  //     cancelled = true;
-  //     unlisten?.();
-  //   };
-  // }, [activeRecord, appWindow]);
 
   const handleManualStart = async (description: string) => {
     try {
