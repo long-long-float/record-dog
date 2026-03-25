@@ -67,7 +67,6 @@ export default function Recorder() {
   const [error, setError] = useState<string | null>(null);
   const appWindow = useMemo(() => getCurrentWindow(), []);
   const [baseWindowTitle] = useState("Record Dog");
-  const isClosingRef = useRef(false);
 
   const [displayCount, setDisplayCount] = useState(0);
 
@@ -107,7 +106,6 @@ export default function Recorder() {
 
                     setActiveRecord(null);
                     setElapsed(0);
-                    isClosingRef.current = true;
 
                     await exit(0);
                   } catch (_) {
@@ -134,7 +132,6 @@ export default function Recorder() {
       unlisten = await appWindow.onCloseRequested(async (event) => {
         event.preventDefault();
 
-        console.log("Close requested, hiding window instead.");
         await appWindow.hide();
       });
     };
