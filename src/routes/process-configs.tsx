@@ -175,6 +175,23 @@ export default function ProcessConfigsPage() {
     }
   };
 
+  const handleSelectProcess = (index: number) => {
+    const process = searchResult?.processes[index];
+
+    setSelectedProcessIndex(index);
+    setAddError(null);
+
+    const defaultWindowTitle = process?.window_titles.find(
+      (title) => title.trim().length > 0,
+    );
+
+    if (!defaultWindowTitle) {
+      return;
+    }
+
+    setWindowTitle((current) => (current === "" ? defaultWindowTitle : current));
+  };
+
   return (
     <section className="space-y-4">
       <header>
@@ -270,8 +287,7 @@ export default function ProcessConfigsPage() {
                                 }
                                 onClick={() => {
                                   if (!addingPath) {
-                                    setSelectedProcessIndex(index);
-                                    setAddError(null);
+                                    handleSelectProcess(index);
                                   }
                                 }}
                               >
@@ -282,8 +298,7 @@ export default function ProcessConfigsPage() {
                                     aria-label={`${process.process_name} / ${process.executable_path} を選択`}
                                     checked={selectedProcessIndex === index}
                                     onChange={() => {
-                                      setSelectedProcessIndex(index);
-                                      setAddError(null);
+                                      handleSelectProcess(index);
                                     }}
                                     disabled={!!addingPath}
                                   />
