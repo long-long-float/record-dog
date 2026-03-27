@@ -4,13 +4,14 @@ import { Menu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { exit } from "@tauri-apps/plugin-process";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Outlet, useOutletContext } from "react-router";
 import {
-  getActiveRecord,
+  getActiveRecords,
   getProcessConfig,
   startRecord,
   stopActiveRecord,
+  stopAllActiveRecords,
 } from "@/lib/db";
 import { loadSettings } from "@/lib/settings";
 import type { ProcessConfigItem, TimeRecord } from "@/lib/types";
@@ -44,19 +45,30 @@ function getElapsed(activeRecord: TimeRecord | null): number {
   return Math.max(0, now - activeRecord.startTime);
 }
 
+function getPrimaryActiveRecord(activeRecords: TimeRecord[]): TimeRecord | null {
+  return activeRecords[0] ?? null;
+}
+
+function getAutoRecordDescription(process: ProcessConfigItem): string {
+  const windowTitle = process.windowTitle.trim();
+  return windowTitle
+    ? `${process.executablePath} (${windowTitle})`
+    : process.executablePath;
+}
+
 type ContextType = {
-  activeRecord: TimeRecord | null;
+  activeRecords: TimeRecord[];
   runningProcesses: ProcessConfigItem[];
   displayCount: number;
   countToShow: string;
   loading: boolean;
   error: string | null;
   handleManualStart: (description: string) => Promise<void>;
-  handleManualStop: () => Promise<void>;
+  handleManualStop: (recordId: number) => Promise<void>;
 };
 
 export default function Recorder() {
-  const [activeRecord, setActiveRecord] = useState<TimeRecord | null>(null);
+  const [activeRecords, setActiveRecords] = useState<TimeRecord[]>([]);
   const [elapsed, setElapsed] = useState(0);
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(false);
   const [runningProcesses, setRunningProcesses] = useState<ProcessConfigItem[]>(
@@ -67,6 +79,10 @@ export default function Recorder() {
   const [error, setError] = useState<string | null>(null);
   const appWindow = useMemo(() => getCurrentWindow(), []);
   const [baseWindowTitle] = useState("Record Dog");
+  const primaryActiveRecord = useMemo(
+    () => getPrimaryActiveRecord(activeRecords),
+    [activeRecords],
+  );
 
   const [displayCount, setDisplayCount] = useState(0);
 
@@ -98,13 +114,13 @@ export default function Recorder() {
                 (async () => {
                   try {
                     setError(null);
-                    await stopActiveRecord();
+                    await stopAllActiveRecords();
 
                     if (cancelled) {
                       return;
                     }
 
-                    setActiveRecord(null);
+                    setActiveRecords([]);
                     setElapsed(0);
 
                     await exit(0);
@@ -154,7 +170,7 @@ export default function Recorder() {
         setError(null);
 
         const [active, settings] = await Promise.all([
-          getActiveRecord(),
+          getActiveRecords(),
           loadSettings(),
         ]);
 
@@ -162,8 +178,8 @@ export default function Recorder() {
           return;
         }
 
-        setActiveRecord(active);
-        setElapsed(getElapsed(active));
+        setActiveRecords(active);
+        setElapsed(getElapsed(getPrimaryActiveRecord(active)));
         setAutoTrackEnabled(settings.autoTrackEnabled);
       } catch (e) {
         if (!mounted) {
@@ -189,20 +205,20 @@ export default function Recorder() {
 
   // elapsedを1秒ごとに更新をする
   useEffect(() => {
-    if (!activeRecord) {
+    if (!primaryActiveRecord) {
       setElapsed(0);
       return;
     }
 
-    setElapsed(getElapsed(activeRecord));
+    setElapsed(getElapsed(primaryActiveRecord));
     const interval = window.setInterval(() => {
-      setElapsed(getElapsed(activeRecord));
+      setElapsed(getElapsed(primaryActiveRecord));
     }, 1000);
 
     return () => {
       window.clearInterval(interval);
     };
-  }, [activeRecord]);
+  }, [primaryActiveRecord]);
 
   // 定期的にプロセスをチェックして、打刻の自動開始/停止を行う
   useEffect(() => {
@@ -214,9 +230,13 @@ export default function Recorder() {
       void (async () => {
         try {
           const config = await getProcessConfig();
-
-          const currentActiveRecord = await getActiveRecord();
-          const hasActiveRecord = !!currentActiveRecord;
+          const currentActiveRecords = await getActiveRecords();
+          const activeAutoRecords = currentActiveRecords.filter(
+            (record) => record.isAuto,
+          );
+          const activeAutoDescriptions = new Set(
+            activeAutoRecords.map((record) => record.description),
+          );
           const newRunningProcesses: ProcessConfigItem[] = [];
           for (const processConfig of config.items) {
             if (!processConfig.executablePath) {
@@ -236,28 +256,30 @@ export default function Recorder() {
             }
           }
 
-          if (newRunningProcesses.length > 0 && !hasActiveRecord) {
-            const autoDescription = newRunningProcesses
-              .map(
-                (process) =>
-                  process.executablePath.split(/[/\\]/).pop() ||
-                  process.executablePath,
-              )
-              .join(", ");
-            await startRecord(autoDescription, true);
+          const nextAutoDescriptions = new Set(
+            newRunningProcesses.map(getAutoRecordDescription),
+          );
 
-            const refreshed = await getActiveRecord();
-            setActiveRecord(refreshed);
-            setElapsed(getElapsed(refreshed));
-          } else if (
-            newRunningProcesses.length === 0 &&
-            currentActiveRecord?.isAuto
-          ) {
-            await stopActiveRecord();
-            setActiveRecord(null);
-            setElapsed(0);
+          for (const processConfig of newRunningProcesses) {
+            const autoDescription = getAutoRecordDescription(processConfig);
+            if (activeAutoDescriptions.has(autoDescription)) {
+              continue;
+            }
+
+            await startRecord(autoDescription, true);
           }
 
+          for (const activeAutoRecord of activeAutoRecords) {
+            if (nextAutoDescriptions.has(activeAutoRecord.description)) {
+              continue;
+            }
+
+            await stopActiveRecord(activeAutoRecord.id);
+          }
+
+          const refreshed = await getActiveRecords();
+          setActiveRecords(refreshed);
+          setElapsed(getElapsed(getPrimaryActiveRecord(refreshed)));
           setRunningProcesses(newRunningProcesses);
         } catch (e) {
           console.error(e);
@@ -275,12 +297,12 @@ export default function Recorder() {
   }, [elapsed, displayCount]);
 
   useEffect(() => {
-    const nextTitle = activeRecord
+    const nextTitle = primaryActiveRecord
       ? `${countLabel} - ${baseWindowTitle}`
       : baseWindowTitle;
 
     void appWindow.setTitle(nextTitle);
-  }, [activeRecord, appWindow, baseWindowTitle, countLabel]);
+  }, [primaryActiveRecord, appWindow, baseWindowTitle, countLabel]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -296,9 +318,9 @@ export default function Recorder() {
     try {
       setError(null);
       await startRecord(description, false);
-      const current = await getActiveRecord();
-      setActiveRecord(current);
-      setElapsed(getElapsed(current));
+      const current = await getActiveRecords();
+      setActiveRecords(current);
+      setElapsed(getElapsed(getPrimaryActiveRecord(current)));
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "作業開始の記録に失敗しました。";
@@ -306,12 +328,13 @@ export default function Recorder() {
     }
   };
 
-  const handleManualStop = async () => {
+  const handleManualStop = async (recordId: number) => {
     try {
       setError(null);
-      await stopActiveRecord();
-      setActiveRecord(null);
-      setElapsed(0);
+      await stopActiveRecord(recordId);
+      const current = await getActiveRecords();
+      setActiveRecords(current);
+      setElapsed(getElapsed(getPrimaryActiveRecord(current)));
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "作業終了の記録に失敗しました。";
@@ -323,7 +346,7 @@ export default function Recorder() {
     <Outlet
       context={
         {
-          activeRecord,
+          activeRecords,
           runningProcesses,
           displayCount,
           countToShow,

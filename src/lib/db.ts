@@ -74,29 +74,18 @@ async function getDb(): Promise<Database> {
   return dbPromise;
 }
 
-export async function getActiveRecord(): Promise<TimeRecord | null> {
+export async function getActiveRecords(): Promise<TimeRecord[]> {
   const db = await getDb();
   const rows = await db.select<RecordRow[]>(
-    "SELECT id, start_time, end_time, description, is_auto FROM record WHERE end_time IS NULL ORDER BY start_time DESC LIMIT 1",
+    "SELECT id, start_time, end_time, description, is_auto FROM record WHERE end_time IS NULL ORDER BY start_time DESC",
   );
-
-  if (rows.length === 0) {
-    return null;
-  }
-
-  return mapRecord(rows[0]);
+  return rows.map(mapRecord);
 }
 
 export async function startRecord(
   description: string,
   isAuto: boolean,
 ): Promise<void> {
-  const active = await getActiveRecord();
-
-  if (active) {
-    throw new Error("An active task already exists.");
-  }
-
   const db = await getDb();
   const nowSec = Math.floor(Date.now() / 1000);
 
@@ -106,12 +95,24 @@ export async function startRecord(
   );
 }
 
-export async function stopActiveRecord(): Promise<boolean> {
+export async function stopActiveRecord(recordId: number): Promise<boolean> {
   const db = await getDb();
   const nowSec = Math.floor(Date.now() / 1000);
 
   const result = await db.execute(
-    "UPDATE record SET end_time = ? WHERE id = (SELECT id FROM record WHERE end_time IS NULL ORDER BY start_time DESC LIMIT 1)",
+    "UPDATE record SET end_time = ? WHERE id = ? AND end_time IS NULL",
+    [nowSec, recordId],
+  );
+
+  return result.rowsAffected > 0;
+}
+
+export async function stopAllActiveRecords(): Promise<boolean> {
+  const db = await getDb();
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  const result = await db.execute(
+    "UPDATE record SET end_time = ? WHERE end_time IS NULL",
     [nowSec],
   );
 
