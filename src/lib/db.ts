@@ -62,11 +62,6 @@ async function getDb(): Promise<Database> {
         )
       `);
 
-      await db.execute(`
-        INSERT OR IGNORE INTO process_config (id, executable_path)
-        VALUES (1, '')
-      `);
-
       return db;
     })();
   }
