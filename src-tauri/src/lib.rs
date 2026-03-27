@@ -132,54 +132,13 @@ fn enumerate_windows() -> Vec<WindowInfo> {
 
 #[cfg(target_os = "macos")]
 fn enumerate_windows() -> Vec<WindowInfo> {
-    use std::process::Command;
+    use core_graphics::window::{create_window_list, kCGNullWindowID, kCGWindowListOptionAll};
 
-    let output = match Command::new("osascript")
-        .arg("-e")
-        .arg(
-            r#"on run argv
-set recordSeparator to ASCII character 30
-set fieldSeparator to ASCII character 31
-tell application "System Events"
-set windowRows to {}
-repeat with matchingProcess in every process
-    set targetPid to unix id of matchingProcess
-    try
-        repeat with matchingWindow in every window of matchingProcess
-            set windowName to name of matchingWindow
-            if windowName is not "" then
-                set end of windowRows to (targetPid as text) & fieldSeparator & windowName
-            end if
-        end repeat
-    end try
-end repeat
-set AppleScript's text item delimiters to recordSeparator
-return windowRows as text
-end tell
-end run"#,
-        )
-        .output()
-    {
-        Ok(output) if output.status.success() => output,
-        _ => return Vec::new(),
-    };
+    let window_list = create_window_list(kCGWindowListOptionAll, kCGNullWindowID);
+    println!("{:#?}", window_list);
 
-    String::from_utf8_lossy(&output.stdout)
-        .split(APPLESCRIPT_RECORD_SEPARATOR)
-        .filter_map(|row| {
-            let (pid, title) = row.split_once(APPLESCRIPT_FIELD_SEPARATOR)?;
-            let title = title.trim();
-
-            if title.is_empty() {
-                return None;
-            }
-
-            Some(WindowInfo {
-                pid: pid.trim().parse().ok()?,
-                title: title.to_string(),
-            })
-        })
-        .collect()
+    Vec::new()
+    
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
