@@ -1,4 +1,6 @@
-use sysinfo::{Pid, ProcessesToUpdate, System};
+use std::collections::HashMap;
+
+use sysinfo::{ProcessesToUpdate, System};
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -25,20 +27,34 @@ struct ProcessSearchItem {
     window_titles: Vec<String>,
 }
 
-fn process_has_matching_window_title(pid: Pid, window_title: &str) -> bool {
+struct WindowInfo {
+    pid: u32,
+    title: String,
+}
+
+fn has_matching_window_title(window_titles: &[String], window_title: &str) -> bool {
     let normalized = window_title.trim().to_lowercase();
 
     if normalized.is_empty() {
         return true;
     }
 
-    process_window_titles(pid)
-        .into_iter()
+    window_titles
+        .iter()
         .any(|title| title.to_lowercase().contains(&normalized))
 }
 
+fn matches_process_search(
+    process_name: &str,
+    window_titles: &[String],
+    normalized_query: &str,
+) -> bool {
+    process_name.to_lowercase().contains(normalized_query)
+        || has_matching_window_title(window_titles, normalized_query)
+}
+
 #[cfg(target_os = "windows")]
-fn process_window_titles(pid: Pid) -> Vec<String> {
+fn enumerate_windows() -> Vec<WindowInfo> {
     use std::{ffi::OsString, os::windows::ffi::OsStringExt};
 
     type Bool = i32;
@@ -58,22 +74,17 @@ fn process_window_titles(pid: Pid) -> Vec<String> {
         fn IsWindowVisible(hwnd: Hwnd) -> Bool;
     }
 
-    struct WindowSearch {
-        pid: u32,
-        titles: Vec<String>,
-    }
-
     unsafe extern "system" fn collect_window_titles(hwnd: Hwnd, l_param: LParam) -> Bool {
-        // SAFETY: `l_param` is created from `&mut WindowSearch` immediately before calling
+        // SAFETY: `l_param` is created from `&mut Vec<WindowInfo>` immediately before calling
         // `EnumWindows`, and the callback is only invoked during that synchronous call.
-        let search = unsafe { &mut *(l_param as *mut WindowSearch) };
+        let windows = unsafe { &mut *(l_param as *mut Vec<WindowInfo>) };
         let mut process_id = 0;
 
         unsafe {
             GetWindowThreadProcessId(hwnd, &mut process_id);
         }
 
-        if process_id != search.pid || unsafe { IsWindowVisible(hwnd) } == 0 {
+        if unsafe { IsWindowVisible(hwnd) } == 0 {
             return 1;
         }
 
@@ -92,50 +103,56 @@ fn process_window_titles(pid: Pid) -> Vec<String> {
                 .to_string();
 
             if !title.is_empty() {
-                search.titles.push(title);
+                windows.push(WindowInfo {
+                    pid: process_id,
+                    title,
+                });
             }
         }
 
         1
     }
 
-    let mut search = WindowSearch {
-        pid: pid.as_u32(),
-        titles: Vec::new(),
-    };
+    let mut windows = Vec::new();
 
     unsafe {
         let _ = EnumWindows(
             Some(collect_window_titles),
-            &mut search as *mut WindowSearch as LParam,
+            &mut windows as *mut Vec<WindowInfo> as LParam,
         );
     }
 
-    search.titles
+    windows
 }
 
 #[cfg(target_os = "macos")]
-fn process_window_titles(pid: Pid) -> Vec<String> {
+fn enumerate_windows() -> Vec<WindowInfo> {
     use std::process::Command;
 
     let output = match Command::new("osascript")
         .arg("-e")
         .arg(
             r#"on run argv
-set targetPid to item 1 of argv as integer
+set recordSeparator to ASCII character 30
+set fieldSeparator to ASCII character 31
 tell application "System Events"
-set windowNames to {}
-repeat with matchingProcess in (every process whose unix id is targetPid)
+set windowRows to {}
+repeat with matchingProcess in every process
+    set targetPid to unix id of matchingProcess
     try
-        set windowNames to windowNames & (name of every window of matchingProcess)
+        repeat with matchingWindow in every window of matchingProcess
+            set windowName to name of matchingWindow
+            if windowName is not "" then
+                set end of windowRows to (targetPid as text) & fieldSeparator & windowName
+            end if
+        end repeat
     end try
 end repeat
-set AppleScript's text item delimiters to linefeed
-return windowNames as text
+set AppleScript's text item delimiters to recordSeparator
+return windowRows as text
 end tell
 end run"#,
         )
-        .arg(pid.as_u32().to_string())
         .output()
     {
         Ok(output) if output.status.success() => output,
@@ -143,16 +160,39 @@ end run"#,
     };
 
     String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::trim)
-        .filter(|title| !title.is_empty())
-        .map(ToString::to_string)
+        .split('\u{1e}')
+        .filter_map(|row| {
+            let (pid, title) = row.split_once('\u{1f}')?;
+            let title = title.trim();
+
+            if title.is_empty() {
+                return None;
+            }
+
+            Some(WindowInfo {
+                pid: pid.trim().parse().ok()?,
+                title: title.to_string(),
+            })
+        })
         .collect()
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-fn process_window_titles(_pid: Pid) -> Vec<String> {
+fn enumerate_windows() -> Vec<WindowInfo> {
     Vec::new()
+}
+
+fn window_titles_by_pid() -> HashMap<u32, Vec<String>> {
+    let mut window_titles = HashMap::new();
+
+    for window in enumerate_windows() {
+        window_titles
+            .entry(window.pid)
+            .or_insert_with(Vec::new)
+            .push(window.title);
+    }
+
+    window_titles
 }
 
 fn find_matching_process_executable_path(exe_path: &str, window_title: &str) -> Option<String> {
@@ -164,11 +204,18 @@ fn find_matching_process_executable_path(exe_path: &str, window_title: &str) -> 
 
     let mut system = System::new_all();
     let _ = system.refresh_processes(ProcessesToUpdate::All, true);
+    let window_titles = window_titles_by_pid();
 
     for process in system.processes().values() {
         if let Some(path) = process.exe() {
             if path.to_string_lossy().to_lowercase() == normalized
-                && process_has_matching_window_title(process.pid(), window_title)
+                && has_matching_window_title(
+                    window_titles
+                        .get(&process.pid().as_u32())
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[]),
+                    window_title,
+                )
             {
                 return Some(path.to_string_lossy().to_string());
             }
@@ -187,40 +234,56 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
 
     let mut system = System::new_all();
     let _ = system.refresh_processes(ProcessesToUpdate::All, true);
+    let mut window_titles = window_titles_by_pid();
 
     system
         .processes()
         .values()
         .filter_map(|process| {
             let process_name = process.name().to_string_lossy().to_string();
-            let process_name_matches = process_name.to_lowercase().contains(&normalized);
+            let pid = process.pid().as_u32();
+            let window_titles = window_titles.remove(&pid).unwrap_or_default();
 
-            if process_name_matches {
-                return process.exe().map(|path| ProcessSearchItem {
-                    pid: process.pid().as_u32(),
-                    process_name,
-                    executable_path: path.to_string_lossy().to_string(),
-                    window_titles: process_window_titles(process.pid()),
-                });
-            }
-
-            let window_titles = process_window_titles(process.pid());
-            let window_title_matches = window_titles
-                .iter()
-                .any(|title| title.to_lowercase().contains(&normalized));
-
-            if !window_title_matches {
+            if !matches_process_search(&process_name, &window_titles, &normalized) {
                 return None;
             }
 
             process.exe().map(|path| ProcessSearchItem {
-                pid: process.pid().as_u32(),
+                pid,
                 process_name,
                 executable_path: path.to_string_lossy().to_string(),
                 window_titles,
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::matches_process_search;
+
+    #[test]
+    fn matches_process_name_case_insensitively() {
+        assert!(matches_process_search("Code.exe", &[], "code"));
+    }
+
+    #[test]
+    fn matches_window_title_case_insensitively() {
+        assert!(matches_process_search(
+            "terminal",
+            &[String::from("My Project - Visual Studio Code")],
+            "visual studio",
+        ));
+    }
+
+    #[test]
+    fn does_not_match_when_neither_process_name_nor_window_title_match() {
+        assert!(!matches_process_search(
+            "terminal",
+            &[String::from("My Project - Visual Studio Code")],
+            "slack",
+        ));
+    }
 }
 
 #[tauri::command]
