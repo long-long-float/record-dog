@@ -193,18 +193,32 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
         .values()
         .filter_map(|process| {
             let process_name = process.name().to_string_lossy().to_string();
-            if process_name.to_lowercase().contains(&normalized) {
-                let window_titles = process_window_titles(process.pid());
+            let process_name_matches = process_name.to_lowercase().contains(&normalized);
 
-                process.exe().map(|path| ProcessSearchItem {
+            if process_name_matches {
+                return process.exe().map(|path| ProcessSearchItem {
                     pid: process.pid().as_u32(),
                     process_name,
                     executable_path: path.to_string_lossy().to_string(),
-                    window_titles,
-                })
-            } else {
-                None
+                    window_titles: process_window_titles(process.pid()),
+                });
             }
+
+            let window_titles = process_window_titles(process.pid());
+            let window_title_matches = window_titles
+                .iter()
+                .any(|title| title.to_lowercase().contains(&normalized));
+
+            if !window_title_matches {
+                return None;
+            }
+
+            process.exe().map(|path| ProcessSearchItem {
+                pid: process.pid().as_u32(),
+                process_name,
+                executable_path: path.to_string_lossy().to_string(),
+                window_titles,
+            })
         })
         .collect()
 }
