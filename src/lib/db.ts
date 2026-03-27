@@ -63,8 +63,8 @@ async function getDb(): Promise<Database> {
       `);
 
       await db.execute(`
-        INSERT OR IGNORE INTO process_config (id, executable_path)
-        VALUES (1, '')
+        DELETE FROM process_config
+        WHERE TRIM(executable_path) = ''
       `);
 
       return db;
