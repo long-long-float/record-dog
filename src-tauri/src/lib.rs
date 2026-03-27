@@ -32,6 +32,11 @@ struct WindowInfo {
     title: String,
 }
 
+#[cfg(target_os = "macos")]
+const APPLESCRIPT_RECORD_SEPARATOR: char = '\u{1e}';
+#[cfg(target_os = "macos")]
+const APPLESCRIPT_FIELD_SEPARATOR: char = '\u{1f}';
+
 fn has_matching_window_title(window_titles: &[String], window_title: &str) -> bool {
     let normalized = window_title.trim().to_lowercase();
 
@@ -160,9 +165,9 @@ end run"#,
     };
 
     String::from_utf8_lossy(&output.stdout)
-        .split('\u{1e}')
+        .split(APPLESCRIPT_RECORD_SEPARATOR)
         .filter_map(|row| {
-            let (pid, title) = row.split_once('\u{1f}')?;
+            let (pid, title) = row.split_once(APPLESCRIPT_FIELD_SEPARATOR)?;
             let title = title.trim();
 
             if title.is_empty() {
@@ -234,7 +239,7 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
 
     let mut system = System::new_all();
     let _ = system.refresh_processes(ProcessesToUpdate::All, true);
-    let mut window_titles = window_titles_by_pid();
+    let window_titles = window_titles_by_pid();
 
     system
         .processes()
@@ -242,9 +247,9 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
         .filter_map(|process| {
             let process_name = process.name().to_string_lossy().to_string();
             let pid = process.pid().as_u32();
-            let window_titles = window_titles.remove(&pid).unwrap_or_default();
+            let process_window_titles = window_titles.get(&pid).map(Vec::as_slice).unwrap_or(&[]);
 
-            if !matches_process_search(&process_name, &window_titles, &normalized) {
+            if !matches_process_search(&process_name, process_window_titles, &normalized) {
                 return None;
             }
 
@@ -252,7 +257,7 @@ fn find_processes(query: &str) -> Vec<ProcessSearchItem> {
                 pid,
                 process_name,
                 executable_path: path.to_string_lossy().to_string(),
-                window_titles,
+                window_titles: process_window_titles.to_vec(),
             })
         })
         .collect()
