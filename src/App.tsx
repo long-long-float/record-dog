@@ -1,13 +1,25 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableRow } from "./components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./components/ui/table";
 import { useRecorder } from "./routes/recorder";
+
+function formatRecordTime(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}:${date.getSeconds().toString().padStart(2, "0")}`;
+}
 
 export default function App() {
   const [description, setDescription] = useState("");
   const {
-    activeRecord,
+    activeRecords,
     runningProcesses,
     displayCount,
     countToShow,
@@ -16,6 +28,8 @@ export default function App() {
     handleManualStart,
     handleManualStop,
   } = useRecorder();
+  const hasManualRecord = activeRecords.some((record) => !record.isAuto);
+  const hasAutoRecord = activeRecords.some((record) => record.isAuto);
 
   const runningProcessNameForLcd = useMemo(() => {
     const runningProcessName =
@@ -42,10 +56,9 @@ export default function App() {
       )}
 
       {!loading && (
-        <>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <>
+            {error && <p className="text-sm text-destructive">{error}</p>}
 
-          {!activeRecord ? (
             <Button
               className="w-full"
               variant="destructive"
@@ -53,34 +66,15 @@ export default function App() {
             >
               記録開始
             </Button>
-          ) : activeRecord.isAuto ? (
-            <Button className="w-full" variant="destructive" disabled={true}>
-              記録終了するには、実行中のプロセスを終了してください
-            </Button>
-          ) : (
-            <Button
-              className="w-full"
-              variant="destructive"
-              onClick={() => void handleManualStop()}
-            >
-              記録終了
-            </Button>
-          )}
 
-          <div className="flex bg-background-counter rounded-lg border border-black p-2">
-            <div className="flex-5">
-              <div>
-                <LcdText text="Ready" enabled={!activeRecord} />
-                <LcdText
-                  text="Recording..."
-                  enabled={!!activeRecord && !activeRecord.isAuto}
-                />
-                <LcdText
-                  text="AutoRecording..."
-                  enabled={!!activeRecord && activeRecord.isAuto}
-                />
+            <div className="flex bg-background-counter rounded-lg border border-black p-2">
+              <div className="flex-5">
+                <div>
+                  <LcdText text="Ready" enabled={activeRecords.length === 0} />
+                  <LcdText text="Recording..." enabled={hasManualRecord} />
+                  <LcdText text="AutoRecording..." enabled={hasAutoRecord} />
+                </div>
               </div>
-            </div>
             <div className="grow-5 flex items-center justify-center flex-col">
               <div className="relative inline-block">
                 <p className="text-6xl font-semibold font-dseg text-off-counter translate-x-[2px] translate-y-[2px]">
@@ -101,12 +95,52 @@ export default function App() {
                   {runningProcessNameForLcd}
                 </p>
               </div>
+              </div>
             </div>
-          </div>
 
-          <div className="space-y-1">
-            <label htmlFor="task-description" className="text-sm font-medium">
-              タスク説明
+            {activeRecords.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-sm font-medium">進行中の記録</p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>開始</TableHead>
+                      <TableHead>種別</TableHead>
+                      <TableHead>説明</TableHead>
+                      <TableHead>操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {activeRecords.map((record) => (
+                      <TableRow key={record.id}>
+                        <TableCell>{formatRecordTime(record.startTime)}</TableCell>
+                        <TableCell>{record.isAuto ? "自動" : "手動"}</TableCell>
+                        <TableCell>{record.description || "-"}</TableCell>
+                        <TableCell>
+                          {record.isAuto ? (
+                            <Button variant="outline" size="sm" disabled={true}>
+                              実行中のプロセスを終了
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => void handleManualStop(record.id)}
+                            >
+                              記録終了
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label htmlFor="task-description" className="text-sm font-medium">
+                タスク説明
             </label>
             <Input
               id="task-description"
@@ -121,13 +155,15 @@ export default function App() {
           {runningProcesses.length > 0 && (
             <div className="space-y-1">
               <p className="text-sm font-medium">実行中のプロセス</p>
-              <Table>
-                <TableBody>
-                  {runningProcesses.map((proc) => (
-                    <TableRow key={proc.executablePath}>
-                      <TableCell>{proc.executablePath}</TableCell>
-                      <TableCell>{proc.windowTitle}</TableCell>
-                    </TableRow>
+                <Table>
+                  <TableBody>
+                    {runningProcesses.map((proc) => (
+                      <TableRow
+                        key={`${proc.executablePath}:${proc.windowTitle ?? ""}`}
+                      >
+                        <TableCell>{proc.executablePath}</TableCell>
+                        <TableCell>{proc.windowTitle}</TableCell>
+                      </TableRow>
                   ))}
                 </TableBody>
               </Table>
