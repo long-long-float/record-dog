@@ -32,11 +32,6 @@ struct WindowInfo {
     title: String,
 }
 
-#[cfg(target_os = "macos")]
-const APPLESCRIPT_RECORD_SEPARATOR: char = '\u{1e}';
-#[cfg(target_os = "macos")]
-const APPLESCRIPT_FIELD_SEPARATOR: char = '\u{1f}';
-
 fn has_matching_window_title(window_titles: &[String], window_title: &str) -> bool {
     let normalized = window_title.trim().to_lowercase();
 
@@ -132,13 +127,22 @@ fn enumerate_windows() -> Vec<WindowInfo> {
 
 #[cfg(target_os = "macos")]
 fn enumerate_windows() -> Vec<WindowInfo> {
-    use core_graphics::window::{create_window_list, kCGNullWindowID, kCGWindowListOptionAll};
+    use core_graphics::{
+        access::ScreenCaptureAccess,
+        window::{
+            create_description_from_array, create_window_list, kCGNullWindowID,
+            kCGWindowListOptionAll,
+        },
+    };
 
-    let window_list = create_window_list(kCGWindowListOptionAll, kCGNullWindowID);
+    let acs = ScreenCaptureAccess;
+    acs.request();
+
+    let window_list = create_window_list(kCGWindowListOptionAll, kCGNullWindowID)
+        .and_then(create_description_from_array);
     println!("{:#?}", window_list);
 
     Vec::new()
-    
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
