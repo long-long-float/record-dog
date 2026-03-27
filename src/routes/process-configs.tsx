@@ -106,7 +106,7 @@ export default function ProcessConfigsPage() {
     const trimmed = query.trim();
 
     if (!trimmed) {
-      setSearchError("プロセス名を入力してください。");
+      setSearchError("プロセス名またはウィンドウタイトルを入力してください。");
       setSearchResult(null);
       setSelectedProcessIndex(null);
       return;
@@ -203,14 +203,14 @@ export default function ProcessConfigsPage() {
               <DialogHeader>
                 <DialogTitle>プロセス追加</DialogTitle>
                 <DialogDescription>
-                  プロセス名で検索し、追加したい項目を選択してください。
+                  プロセス名またはウィンドウタイトルで検索し、追加したい項目を選択してください。
                 </DialogDescription>
               </DialogHeader>
 
               <div className="grid gap-3">
                 <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                   <Input
-                    placeholder="例: Code"
+                    placeholder="例: Code / ChatGPT"
                     value={query}
                     onChange={(event) => {
                       setQuery(event.currentTarget.value);
