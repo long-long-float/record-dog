@@ -88,10 +88,22 @@ export async function startRecord(
 ): Promise<void> {
   const db = await getDb();
   const nowSec = Math.floor(Date.now() / 1000);
+  const normalizedDescription = description.trim();
+
+  if (isAuto) {
+    const existing = await db.select<RecordRow[]>(
+      "SELECT id, start_time, end_time, description, is_auto FROM record WHERE end_time IS NULL AND description = ? AND is_auto = 1 ORDER BY start_time DESC LIMIT 1",
+      [normalizedDescription],
+    );
+
+    if (existing.length > 0) {
+      return;
+    }
+  }
 
   await db.execute(
     "INSERT INTO record (start_time, end_time, description, is_auto) VALUES (?, NULL, ?, ?)",
-    [nowSec, description.trim(), isAuto ? 1 : 0],
+    [nowSec, normalizedDescription, isAuto ? 1 : 0],
   );
 }
 

@@ -50,7 +50,7 @@ function getPrimaryActiveRecord(activeRecords: TimeRecord[]): TimeRecord | null 
 }
 
 function getAutoRecordDescription(process: ProcessConfigItem): string {
-  const windowTitle = process.windowTitle.trim();
+  const windowTitle = (process.windowTitle ?? "").trim();
   return windowTitle
     ? `${process.executablePath} (${windowTitle})`
     : process.executablePath;
@@ -210,7 +210,8 @@ export default function Recorder() {
       return;
     }
 
-    setElapsed(getElapsed(primaryActiveRecord));
+    const initialElapsed = getElapsed(primaryActiveRecord);
+    setElapsed(initialElapsed);
     const interval = window.setInterval(() => {
       setElapsed(getElapsed(primaryActiveRecord));
     }, 1000);

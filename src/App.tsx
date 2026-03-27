@@ -158,7 +158,9 @@ export default function App() {
                 <Table>
                   <TableBody>
                     {runningProcesses.map((proc) => (
-                      <TableRow key={`${proc.executablePath}:${proc.windowTitle}`}>
+                      <TableRow
+                        key={`${proc.executablePath}:${proc.windowTitle ?? ""}`}
+                      >
                         <TableCell>{proc.executablePath}</TableCell>
                         <TableCell>{proc.windowTitle}</TableCell>
                       </TableRow>
