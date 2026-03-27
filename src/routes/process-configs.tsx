@@ -210,7 +210,7 @@ export default function ProcessConfigsPage() {
               <div className="grid gap-3">
                 <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                   <Input
-                    placeholder="例: Code / ChatGPT"
+                    placeholder="例: Code"
                     value={query}
                     onChange={(event) => {
                       setQuery(event.currentTarget.value);
