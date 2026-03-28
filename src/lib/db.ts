@@ -328,7 +328,6 @@ export async function updateProcessConfig(
     FROM process_config
     LEFT JOIN category ON category.id = process_config.category_id
     WHERE process_config.id = ?
-    ORDER BY process_config.id ASC
     LIMIT 1`,
     [processConfigId],
   );
@@ -347,7 +346,6 @@ export async function updateProcessConfig(
     FROM process_config
     LEFT JOIN category ON category.id = process_config.category_id
     WHERE process_config.executable_path = ? AND process_config.window_title = ? AND process_config.id <> ?
-    ORDER BY process_config.id ASC
     LIMIT 1`,
     [current[0].executable_path, normalizedWindowTitle, processConfigId],
   );
@@ -373,7 +371,6 @@ export async function updateProcessConfig(
     FROM process_config
     LEFT JOIN category ON category.id = process_config.category_id
     WHERE process_config.id = ?
-    ORDER BY process_config.id ASC
     LIMIT 1`,
     [processConfigId],
   );

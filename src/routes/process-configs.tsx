@@ -226,7 +226,7 @@ export default function ProcessConfigsPage() {
   const handleOpenEditDialog = (config: ProcessConfigListItem) => {
     setActionError(null);
     setEditingConfig(config);
-    setEditingWindowTitle(config.windowTitle);
+    setEditingWindowTitle(config.windowTitle ?? "");
     setEditingCategoryId(config.categoryId?.toString() ?? "");
   };
 
