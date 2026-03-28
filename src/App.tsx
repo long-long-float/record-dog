@@ -16,6 +16,25 @@ function formatRecordTime(timestamp: number): string {
   return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}:${date.getSeconds().toString().padStart(2, "0")}`;
 }
 
+function formatElapsedTime(startTimestamp: number): string {
+  const elapsedSeconds = Math.max(
+    0,
+    Math.floor(Date.now() / 1000) - startTimestamp,
+  );
+
+  const hh = Math.floor(elapsedSeconds / 3600)
+    .toString()
+    .padStart(2, "0");
+  const mm = Math.floor((elapsedSeconds % 3600) / 60)
+    .toString()
+    .padStart(2, "0");
+  const ss = Math.floor(elapsedSeconds % 60)
+    .toString()
+    .padStart(2, "0");
+
+  return `${hh}:${mm}:${ss}`;
+}
+
 export default function App() {
   const [description, setDescription] = useState("");
   const {
@@ -105,6 +124,7 @@ export default function App() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>開始</TableHead>
+                      <TableHead>時間</TableHead>
                       <TableHead>種別</TableHead>
                       <TableHead>説明</TableHead>
                       <TableHead>操作</TableHead>
@@ -114,6 +134,7 @@ export default function App() {
                     {activeRecords.map((record) => (
                       <TableRow key={record.id}>
                         <TableCell>{formatRecordTime(record.startTime)}</TableCell>
+                        <TableCell>{formatElapsedTime(record.startTime)}</TableCell>
                         <TableCell>{record.isAuto ? "自動" : "手動"}</TableCell>
                         <TableCell>{record.description || "-"}</TableCell>
                         <TableCell>
