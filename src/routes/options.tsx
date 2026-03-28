@@ -1,6 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useEffect, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,6 +55,9 @@ export default function OptionsPage() {
   const [addingCategory, setAddingCategory] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
+    null,
+  );
   const [savingCategoryId, setSavingCategoryId] = useState<number | null>(null);
   const [isLicenseDialogOpen, setIsLicenseDialogOpen] = useState(false);
   const [licenseText, setLicenseText] = useState<string | null>(null);
@@ -217,25 +230,30 @@ export default function OptionsPage() {
     }
   };
 
-  const handleDeleteCategory = async (category: Category) => {
-    if (
-      !window.confirm(
-        `「${category.name}」を削除します。関連するプロセス設定のカテゴリは未設定になります。`,
-      )
-    ) {
+  const handleRequestDeleteCategory = (category: Category) => {
+    setCategoryError(null);
+    setCategoryToDelete(category);
+  };
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!categoryToDelete) {
       return;
     }
 
     try {
-      setSavingCategoryId(category.id);
+      setSavingCategoryId(categoryToDelete.id);
       setCategoryError(null);
-      await deleteCategory(category.id);
-      setCategories((prev) => prev.filter((item) => item.id !== category.id));
+      await deleteCategory(categoryToDelete.id);
+      setCategories((prev) =>
+        prev.filter((item) => item.id !== categoryToDelete.id),
+      );
 
-      if (editingCategory?.id === category.id) {
+      if (editingCategory?.id === categoryToDelete.id) {
         setEditingCategory(null);
         setEditingName("");
       }
+
+      setCategoryToDelete(null);
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "カテゴリの削除に失敗しました。";
@@ -412,7 +430,9 @@ export default function OptionsPage() {
                           <Button
                             variant="destructive"
                             size="sm"
-                            onClick={() => void handleDeleteCategory(category)}
+                            onClick={() => {
+                              handleRequestDeleteCategory(category);
+                            }}
                             disabled={savingCategoryId === category.id}
                           >
                             削除
@@ -468,6 +488,48 @@ export default function OptionsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={categoryToDelete !== null}
+        onOpenChange={(open) => {
+          if (open) {
+            return;
+          }
+
+          setCategoryToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>カテゴリを削除しますか？</AlertDialogTitle>
+            <AlertDialogDescription>
+              {categoryToDelete
+                ? `「${categoryToDelete.name}」を削除します。関連するプロセス設定のカテゴリは未設定になります。`
+                : "関連するプロセス設定のカテゴリは未設定になります。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={
+                categoryToDelete !== null &&
+                savingCategoryId === categoryToDelete.id
+              }
+            >
+              キャンセル
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void handleConfirmDeleteCategory()}
+              disabled={
+                categoryToDelete === null ||
+                savingCategoryId === categoryToDelete.id
+              }
+            >
+              削除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
