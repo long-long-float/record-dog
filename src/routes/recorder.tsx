@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { error } from "@tauri-apps/plugin-log";
 import { exit } from "@tauri-apps/plugin-process";
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useOutletContext } from "react-router";
@@ -45,7 +46,9 @@ function getElapsed(activeRecord: TimeRecord | null): number {
   return Math.max(0, now - activeRecord.startTime);
 }
 
-function getPrimaryActiveRecord(activeRecords: TimeRecord[]): TimeRecord | null {
+function getPrimaryActiveRecord(
+  activeRecords: TimeRecord[],
+): TimeRecord | null {
   return activeRecords[0] ?? null;
 }
 
@@ -76,7 +79,7 @@ export default function Recorder() {
   );
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const appWindow = useMemo(() => getCurrentWindow(), []);
   const [baseWindowTitle] = useState("Record Dog");
   const primaryActiveRecord = useMemo(
@@ -113,7 +116,7 @@ export default function Recorder() {
               action: () => {
                 (async () => {
                   try {
-                    setError(null);
+                    setErrorMessage(null);
                     await stopAllActiveRecords();
 
                     if (cancelled) {
@@ -122,14 +125,19 @@ export default function Recorder() {
 
                     setActiveRecords([]);
                     setElapsed(0);
-
-                    await exit(0);
-                  } catch (_) {
+                  } catch (e) {
                     if (cancelled) {
                       return;
                     }
 
                     // TODO: Log error
+                    const message =
+                      e instanceof Error ? e.message : "Failed to exit app";
+                    await error(message);
+                  } finally {
+                    if (!cancelled) {
+                      await exit(0);
+                    }
                   }
                 })();
               },
@@ -167,7 +175,7 @@ export default function Recorder() {
     const load = async () => {
       try {
         setLoading(true);
-        setError(null);
+        setErrorMessage(null);
 
         const [active, settings] = await Promise.all([
           getActiveRecords(),
@@ -188,7 +196,8 @@ export default function Recorder() {
 
         const message =
           e instanceof Error ? e.message : "初期化に失敗しました。";
-        setError(message);
+        setErrorMessage(message);
+        await error(message);
       } finally {
         if (mounted) {
           setLoading(false);
@@ -283,7 +292,7 @@ export default function Recorder() {
           setElapsed(getElapsed(getPrimaryActiveRecord(refreshed)));
           setRunningProcesses(newRunningProcesses);
         } catch (e) {
-          console.error(e);
+          await error(String(e));
         }
       })();
     }, 3000);
@@ -317,7 +326,7 @@ export default function Recorder() {
 
   const handleManualStart = async (description: string) => {
     try {
-      setError(null);
+      setErrorMessage(null);
       await startRecord(description, false);
       const current = await getActiveRecords();
       setActiveRecords(current);
@@ -325,13 +334,14 @@ export default function Recorder() {
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "作業開始の記録に失敗しました。";
-      setError(message);
+      setErrorMessage(message);
+      await error(message);
     }
   };
 
   const handleManualStop = async (recordId: number) => {
     try {
-      setError(null);
+      setErrorMessage(null);
       await stopActiveRecord(recordId);
       const current = await getActiveRecords();
       setActiveRecords(current);
@@ -339,7 +349,8 @@ export default function Recorder() {
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "作業終了の記録に失敗しました。";
-      setError(message);
+      setErrorMessage(message);
+      await error(message);
     }
   };
 
@@ -352,7 +363,7 @@ export default function Recorder() {
           displayCount,
           countToShow,
           loading,
-          error,
+          error: errorMessage,
           handleManualStart,
           handleManualStop,
         } satisfies ContextType

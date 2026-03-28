@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::fs;
+use std::process::Command;
 
 use sysinfo::{ProcessesToUpdate, System};
 use tauri::Manager;
@@ -168,7 +170,7 @@ fn enumerate_windows() -> Vec<WindowInfo> {
                 .collect::<Vec<WindowInfo>>()
         })
     else {
-        eprintln!(
+        log::error!(
             "Failed to enumerate windows on macOS. Ensure the app has Screen Recording permission."
         );
         return Vec::new();
@@ -318,9 +320,75 @@ fn search_processes(query: &str) -> ProcessSearchResult {
     }
 }
 
+#[tauri::command]
+fn open_log_directory(app: tauri::AppHandle) -> Result<(), String> {
+    let identifier = app.config().identifier.clone();
+
+    #[cfg(target_os = "windows")]
+    let log_dir = app
+        .path()
+        .resolve("", tauri::path::BaseDirectory::LocalData)
+        .map_err(|e| e.to_string())?
+        .join(identifier)
+        .join("logs");
+
+    #[cfg(target_os = "macos")]
+    let log_dir = app
+        .path()
+        .resolve("", tauri::path::BaseDirectory::Home)
+        .map_err(|e| e.to_string())?
+        .join("Library")
+        .join("Logs")
+        .join(identifier);
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let log_dir = app
+        .path()
+        .resolve("", tauri::path::BaseDirectory::AppLog)
+        .map_err(|e| e.to_string())?;
+
+    fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
+
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("explorer")
+            .arg(&log_dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(&log_dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        return Err("Opening log directory is not supported on this OS.".to_string());
+    }
+
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(tauri_plugin_log::log::LevelFilter::Info)
+                .target(tauri_plugin_log::Target::new(
+                    tauri_plugin_log::TargetKind::LogDir {
+                        file_name: Some("logs".to_string()),
+                    },
+                ))
+                .target(tauri_plugin_log::Target::new(
+                    tauri_plugin_log::TargetKind::Stdout,
+                ))
+                .build(),
+        )
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -330,10 +398,11 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::default().build())
         .invoke_handler(tauri::generate_handler![
             detect_auto_punch_action,
-            search_processes
+            search_processes,
+            open_log_directory
         ])
         .setup(|app| {
-            println!(
+            log::info!(
                 "Database path: {:?}",
                 app.path()
                     .resolve("", tauri::path::BaseDirectory::AppConfig)
