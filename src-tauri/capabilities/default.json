@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for the main window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "autostart:default",
@@ -14,6 +16,7 @@
     "core:window:allow-hide",
     "core:window:allow-destroy",
     "core:app:allow-default-window-icon",
-    "process:default"
+    "process:default",
+    "log:default"
   ]
 }
