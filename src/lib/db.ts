@@ -318,43 +318,6 @@ export async function updateProcessConfig(
 ): Promise<ProcessConfigListItem> {
   const normalizedWindowTitle = windowTitle.trim();
   const db = await getDb();
-  const current = await db.select<ProcessConfigRow[]>(
-    `SELECT
-      process_config.id,
-      process_config.executable_path,
-      process_config.window_title,
-      process_config.category_id,
-      category.name AS category_name
-    FROM process_config
-    LEFT JOIN category ON category.id = process_config.category_id
-    WHERE process_config.id = ?
-    LIMIT 1`,
-    [processConfigId],
-  );
-
-  if (current.length === 0) {
-    throw new Error("プロセス設定が見つかりません。");
-  }
-
-  const existing = await db.select<ProcessConfigRow[]>(
-    `SELECT
-      process_config.id,
-      process_config.executable_path,
-      process_config.window_title,
-      process_config.category_id,
-      category.name AS category_name
-    FROM process_config
-    LEFT JOIN category ON category.id = process_config.category_id
-    WHERE process_config.executable_path = ? AND process_config.window_title = ? AND process_config.id <> ?
-    LIMIT 1`,
-    [current[0].executable_path, normalizedWindowTitle, processConfigId],
-  );
-
-  if (existing.length > 0) {
-    throw new Error(
-      "このプロセスとウィンドウタイトルの組み合わせは既に登録されています。",
-    );
-  }
 
   await db.execute(
     "UPDATE process_config SET window_title = ?, category_id = ? WHERE id = ?",
