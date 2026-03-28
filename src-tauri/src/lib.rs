@@ -168,7 +168,7 @@ fn enumerate_windows() -> Vec<WindowInfo> {
                 .collect::<Vec<WindowInfo>>()
         })
     else {
-        eprintln!(
+        log::error!(
             "Failed to enumerate windows on macOS. Ensure the app has Screen Recording permission."
         );
         return Vec::new();
@@ -346,7 +346,7 @@ pub fn run() {
             search_processes
         ])
         .setup(|app| {
-            println!(
+            log::info!(
                 "Database path: {:?}",
                 app.path()
                     .resolve("", tauri::path::BaseDirectory::AppConfig)
