@@ -142,6 +142,9 @@ fn enumerate_windows() -> Vec<WindowInfo> {
         acs.request();
     }
 
+    let pid_key = CFString::new("kCGWindowOwnerPID");
+    let name_key = CFString::new("kCGWindowName");
+
     let Some(window_list) = create_window_list(kCGWindowListOptionAll, kCGNullWindowID)
         .and_then(create_description_from_array)
         .map(|window_list| {
@@ -151,14 +154,14 @@ fn enumerate_windows() -> Vec<WindowInfo> {
                     use core_foundation::number::CFNumber;
 
                     let pid = window
-                        .find(CFString::new("kCGWindowOwnerPID"))
+                        .find(&pid_key)
                         .and_then(|pid| pid.downcast::<CFNumber>())?
                         .to_i32()? as u32;
                     let title = window
-                        .find(CFString::new("kCGWindowName"))
+                        .find(&name_key)
                         .and_then(|title| title.downcast::<CFString>())
                         .map(|s| s.to_string().trim().to_string())
-                        .unwrap_or(String::new());
+                        .unwrap_or_default();
 
                     Some(WindowInfo { pid, title })
                 })
