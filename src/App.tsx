@@ -16,11 +16,11 @@ function formatRecordTime(timestamp: number): string {
   return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}:${date.getSeconds().toString().padStart(2, "0")}`;
 }
 
-function formatElapsedTime(startTimestamp: number): string {
-  const elapsedSeconds = Math.max(
-    0,
-    Math.floor(Date.now() / 1000) - startTimestamp,
-  );
+function formatElapsedTime(
+  startTimestamp: number,
+  currentTimestamp: number,
+): string {
+  const elapsedSeconds = Math.max(0, currentTimestamp - startTimestamp);
 
   const hh = Math.floor(elapsedSeconds / 3600)
     .toString()
@@ -67,6 +67,7 @@ export default function App() {
       );
     }
   }, [displayCount, runningProcesses]);
+  const currentTimestamp = Math.floor(Date.now() / 1000);
 
   return (
     <section className="space-y-6">
@@ -134,7 +135,9 @@ export default function App() {
                     {activeRecords.map((record) => (
                       <TableRow key={record.id}>
                         <TableCell>{formatRecordTime(record.startTime)}</TableCell>
-                        <TableCell>{formatElapsedTime(record.startTime)}</TableCell>
+                        <TableCell>
+                          {formatElapsedTime(record.startTime, currentTimestamp)}
+                        </TableCell>
                         <TableCell>{record.isAuto ? "自動" : "手動"}</TableCell>
                         <TableCell>{record.description || "-"}</TableCell>
                         <TableCell>
