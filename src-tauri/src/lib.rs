@@ -32,11 +32,6 @@ struct WindowInfo {
     title: String,
 }
 
-#[cfg(target_os = "macos")]
-const APPLESCRIPT_RECORD_SEPARATOR: char = '\u{1e}';
-#[cfg(target_os = "macos")]
-const APPLESCRIPT_FIELD_SEPARATOR: char = '\u{1f}';
-
 fn has_matching_window_title(window_titles: &[String], window_title: &str) -> bool {
     let normalized = window_title.trim().to_lowercase();
 
@@ -132,54 +127,54 @@ fn enumerate_windows() -> Vec<WindowInfo> {
 
 #[cfg(target_os = "macos")]
 fn enumerate_windows() -> Vec<WindowInfo> {
-    use std::process::Command;
-
-    let output = match Command::new("osascript")
-        .arg("-e")
-        .arg(
-            r#"on run argv
-set recordSeparator to ASCII character 30
-set fieldSeparator to ASCII character 31
-tell application "System Events"
-set windowRows to {}
-repeat with matchingProcess in every process
-    set targetPid to unix id of matchingProcess
-    try
-        repeat with matchingWindow in every window of matchingProcess
-            set windowName to name of matchingWindow
-            if windowName is not "" then
-                set end of windowRows to (targetPid as text) & fieldSeparator & windowName
-            end if
-        end repeat
-    end try
-end repeat
-set AppleScript's text item delimiters to recordSeparator
-return windowRows as text
-end tell
-end run"#,
-        )
-        .output()
-    {
-        Ok(output) if output.status.success() => output,
-        _ => return Vec::new(),
+    use core_foundation::string::CFString;
+    use core_graphics::{
+        access::ScreenCaptureAccess,
+        window::{
+            create_description_from_array, create_window_list, kCGNullWindowID,
+            kCGWindowListOptionAll,
+        },
     };
 
-    String::from_utf8_lossy(&output.stdout)
-        .split(APPLESCRIPT_RECORD_SEPARATOR)
-        .filter_map(|row| {
-            let (pid, title) = row.split_once(APPLESCRIPT_FIELD_SEPARATOR)?;
-            let title = title.trim();
+    // TODO: requestは設定画面などでユーザーのアクションに応じてするように修正する
+    let acs = ScreenCaptureAccess;
+    if !acs.preflight() {
+        acs.request();
+    }
 
-            if title.is_empty() {
-                return None;
-            }
+    let pid_key = CFString::new("kCGWindowOwnerPID");
+    let name_key = CFString::new("kCGWindowName");
 
-            Some(WindowInfo {
-                pid: pid.trim().parse().ok()?,
-                title: title.to_string(),
-            })
+    let Some(window_list) = create_window_list(kCGWindowListOptionAll, kCGNullWindowID)
+        .and_then(create_description_from_array)
+        .map(|window_list| {
+            window_list
+                .into_iter()
+                .filter_map(|window| {
+                    use core_foundation::number::CFNumber;
+
+                    let pid = window
+                        .find(&pid_key)
+                        .and_then(|pid| pid.downcast::<CFNumber>())?
+                        .to_i32()? as u32;
+                    let title = window
+                        .find(&name_key)
+                        .and_then(|title| title.downcast::<CFString>())
+                        .map(|s| s.to_string().trim().to_string())
+                        .unwrap_or_default();
+
+                    Some(WindowInfo { pid, title })
+                })
+                .collect::<Vec<WindowInfo>>()
         })
-        .collect()
+    else {
+        eprintln!(
+            "Failed to enumerate windows on macOS. Ensure the app has Screen Recording permission."
+        );
+        return Vec::new();
+    };
+
+    window_list
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -191,6 +186,10 @@ fn window_titles_by_pid() -> HashMap<u32, Vec<String>> {
     let mut window_titles = HashMap::new();
 
     for window in enumerate_windows() {
+        if window.title.is_empty() {
+            continue;
+        }
+
         window_titles
             .entry(window.pid)
             .or_insert_with(Vec::new)
