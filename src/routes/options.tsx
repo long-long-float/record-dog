@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -136,6 +137,14 @@ export default function OptionsPage() {
     })();
   };
 
+  const handleOpenLogDirectory = async () => {
+    try {
+      await invoke("open_log_directory");
+    } catch (_) {
+      // TODO: Log error
+    }
+  };
+
   return (
     <section className="space-y-5">
       <header>
@@ -147,39 +156,50 @@ export default function OptionsPage() {
             </p>
           </div>
 
-          <Dialog
-            open={isLicenseDialogOpen}
-            onOpenChange={handleLicenseDialogOpenChange}
-          >
-            <DialogTrigger asChild>
-              <Button variant="outline">ライセンス</Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-3xl">
-              <DialogHeader>
-                <DialogTitle>ライセンス</DialogTitle>
-              </DialogHeader>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                void handleOpenLogDirectory();
+              }}
+            >
+              ログディレクトリを開く
+            </Button>
 
-              <div className="max-h-[70vh] overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs">
-                {licenseLoading && (
-                  <p className="font-sans text-sm text-muted-foreground">
-                    読み込み中...
-                  </p>
-                )}
-                {licenseError && (
-                  <p className="font-sans text-sm text-destructive">
-                    {licenseError}
-                  </p>
-                )}
-                {!licenseLoading && !licenseError && licenseText && (
-                  <pre className="whitespace-pre-wrap break-words">
-                    {licenseText}
-                  </pre>
-                )}
-              </div>
+            <Dialog
+              open={isLicenseDialogOpen}
+              onOpenChange={handleLicenseDialogOpenChange}
+            >
+              <DialogTrigger asChild>
+                <Button variant="outline">ライセンス</Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>ライセンス</DialogTitle>
+                </DialogHeader>
 
-              <DialogFooter showCloseButton />
-            </DialogContent>
-          </Dialog>
+                <div className="max-h-[70vh] overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs">
+                  {licenseLoading && (
+                    <p className="font-sans text-sm text-muted-foreground">
+                      読み込み中...
+                    </p>
+                  )}
+                  {licenseError && (
+                    <p className="font-sans text-sm text-destructive">
+                      {licenseError}
+                    </p>
+                  )}
+                  {!licenseLoading && !licenseError && licenseText && (
+                    <pre className="whitespace-pre-wrap break-words">
+                      {licenseText}
+                    </pre>
+                  )}
+                </div>
+
+                <DialogFooter showCloseButton />
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
       </header>
 
