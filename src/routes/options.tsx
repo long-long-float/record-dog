@@ -140,8 +140,13 @@ export default function OptionsPage() {
   const handleOpenLogDirectory = async () => {
     try {
       await invoke("open_log_directory");
-    } catch (_) {
-      // TODO: Log error
+    } catch (e) {
+      const message =
+        e instanceof Error
+          ? e.message
+          : "ログディレクトリを開く際にエラーが発生しました。";
+      setError(message);
+      console.error("Failed to open log directory:", e);
     }
   };
 
