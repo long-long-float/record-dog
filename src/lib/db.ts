@@ -311,17 +311,6 @@ export async function addProcessConfig(
   };
 }
 
-export async function updateProcessConfigCategory(
-  processConfigId: number,
-  categoryId: number | null,
-): Promise<void> {
-  const db = await getDb();
-  await db.execute("UPDATE process_config SET category_id = ? WHERE id = ?", [
-    categoryId,
-    processConfigId,
-  ]);
-}
-
 export async function listCategories(): Promise<Category[]> {
   const db = await getDb();
   const rows = await db.select<CategoryRow[]>(

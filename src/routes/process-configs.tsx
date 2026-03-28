@@ -28,12 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  addProcessConfig,
-  listCategories,
-  listProcessConfigs,
-  updateProcessConfigCategory,
-} from "@/lib/db";
+import { addProcessConfig, listCategories, listProcessConfigs } from "@/lib/db";
 import type { Category, ProcessConfigListItem } from "@/lib/types";
 
 type ProcessSearchItem = {
@@ -65,7 +60,6 @@ export default function ProcessConfigsPage() {
   const [addError, setAddError] = useState<string | null>(null);
   const [addingPath, setAddingPath] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [updatingConfigId, setUpdatingConfigId] = useState<number | null>(null);
   const [windowTitle, setWindowTitle] = useState("");
   const [selectedProcessIndex, setSelectedProcessIndex] = useState<
     number | null
@@ -216,39 +210,6 @@ export default function ProcessConfigsPage() {
     setWindowTitle((current) =>
       current === "" ? defaultWindowTitle : current,
     );
-  };
-
-  const handleCategoryChange = async (
-    configId: number,
-    nextCategoryId: string,
-  ) => {
-    try {
-      setUpdatingConfigId(configId);
-      setError(null);
-
-      const categoryId = nextCategoryId ? Number(nextCategoryId) : null;
-      await updateProcessConfigCategory(configId, categoryId);
-
-      setConfigs((prev) =>
-        prev.map((config) =>
-          config.id === configId
-            ? {
-                ...config,
-                categoryId,
-                categoryName:
-                  categories.find((category) => category.id === categoryId)
-                    ?.name ?? null,
-              }
-            : config,
-        ),
-      );
-    } catch (e) {
-      const message =
-        e instanceof Error ? e.message : "カテゴリの更新に失敗しました。";
-      setError(message);
-    } finally {
-      setUpdatingConfigId(null);
-    }
   };
 
   return (
@@ -478,29 +439,7 @@ export default function ProcessConfigsPage() {
                   <td className="px-3 py-2">{config.id}</td>
                   <td className="px-3 py-2">{config.executablePath || "-"}</td>
                   <td className="px-3 py-2">{config.windowTitle || "-"}</td>
-                  <td className="px-3 py-2">
-                    <select
-                      className="flex h-9 min-w-36 rounded-md border bg-transparent px-3 py-1 text-sm shadow-xs"
-                      value={config.categoryId?.toString() ?? ""}
-                      onChange={(event) => {
-                        void handleCategoryChange(
-                          config.id,
-                          event.currentTarget.value,
-                        );
-                      }}
-                      disabled={updatingConfigId === config.id}
-                    >
-                      <option value="">なし</option>
-                      {categories.map((category) => (
-                        <option
-                          key={category.id}
-                          value={category.id.toString()}
-                        >
-                          {category.name}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
+                  <td className="px-3 py-2">{config.categoryName || "-"}</td>
                 </tr>
               ))}
             </tbody>
