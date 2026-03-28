@@ -1,5 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,7 +38,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { addProcessConfig, listCategories, listProcessConfigs } from "@/lib/db";
+import {
+  addProcessConfig,
+  deleteProcessConfig,
+  listCategories,
+  listProcessConfigs,
+  updateProcessConfig,
+} from "@/lib/db";
 import type { Category, ProcessConfigListItem } from "@/lib/types";
 
 type ProcessSearchItem = {
@@ -64,6 +80,14 @@ export default function ProcessConfigsPage() {
   const [selectedProcessIndex, setSelectedProcessIndex] = useState<
     number | null
   >(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [editingConfig, setEditingConfig] =
+    useState<ProcessConfigListItem | null>(null);
+  const [editingWindowTitle, setEditingWindowTitle] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState("");
+  const [configToDelete, setConfigToDelete] =
+    useState<ProcessConfigListItem | null>(null);
+  const [savingConfigId, setSavingConfigId] = useState<number | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -116,6 +140,12 @@ export default function ProcessConfigsPage() {
     setSelectedCategoryId("");
     setWindowTitle("");
     setSelectedProcessIndex(null);
+  };
+
+  const resetEditDialogState = () => {
+    setEditingConfig(null);
+    setEditingWindowTitle("");
+    setEditingCategoryId("");
   };
 
   const handleSearchProcesses = async () => {
@@ -190,6 +220,67 @@ export default function ProcessConfigsPage() {
       setAddError(message);
     } finally {
       setAddingPath(null);
+    }
+  };
+
+  const handleOpenEditDialog = (config: ProcessConfigListItem) => {
+    setActionError(null);
+    setEditingConfig(config);
+    setEditingWindowTitle(config.windowTitle ?? "");
+    setEditingCategoryId(config.categoryId?.toString() ?? "");
+  };
+
+  const handleUpdateProcessConfig = async () => {
+    if (!editingConfig) {
+      return;
+    }
+
+    try {
+      setSavingConfigId(editingConfig.id);
+      setActionError(null);
+
+      const updated = await updateProcessConfig(
+        editingConfig.id,
+        editingWindowTitle,
+        editingCategoryId ? Number(editingCategoryId) : null,
+      );
+      setConfigs((prev) =>
+        prev.map((config) => (config.id === updated.id ? updated : config)),
+      );
+      resetEditDialogState();
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "プロセス設定の更新に失敗しました。";
+      setActionError(message);
+    } finally {
+      setSavingConfigId(null);
+    }
+  };
+
+  const handleConfirmDeleteProcessConfig = async () => {
+    if (!configToDelete) {
+      return;
+    }
+
+    try {
+      setSavingConfigId(configToDelete.id);
+      setActionError(null);
+      await deleteProcessConfig(configToDelete.id);
+      setConfigs((prev) =>
+        prev.filter((config) => config.id !== configToDelete.id),
+      );
+
+      if (editingConfig?.id === configToDelete.id) {
+        resetEditDialogState();
+      }
+
+      setConfigToDelete(null);
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "プロセス設定の削除に失敗しました。";
+      setActionError(message);
+    } finally {
+      setSavingConfigId(null);
     }
   };
 
@@ -415,6 +506,7 @@ export default function ProcessConfigsPage() {
         <p className="text-sm text-muted-foreground">読み込み中...</p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
+      {actionError && <p className="text-sm text-destructive">{actionError}</p>}
 
       {!loading && !error && configs.length === 0 && (
         <p className="text-sm text-muted-foreground">
@@ -431,6 +523,7 @@ export default function ProcessConfigsPage() {
                 <th className="px-3 py-2">実行ファイル</th>
                 <th className="px-3 py-2">ウィンドウタイトル</th>
                 <th className="px-3 py-2">カテゴリ</th>
+                <th className="px-3 py-2">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -440,12 +533,168 @@ export default function ProcessConfigsPage() {
                   <td className="px-3 py-2">{config.executablePath || "-"}</td>
                   <td className="px-3 py-2">{config.windowTitle || "-"}</td>
                   <td className="px-3 py-2">{config.categoryName || "-"}</td>
+                  <td className="space-x-2 px-3 py-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        handleOpenEditDialog(config);
+                      }}
+                      disabled={savingConfigId === config.id}
+                    >
+                      編集
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        setActionError(null);
+                        setConfigToDelete(config);
+                      }}
+                      disabled={savingConfigId === config.id}
+                    >
+                      削除
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      <Dialog
+        open={editingConfig !== null}
+        onOpenChange={(open) => {
+          if (open) {
+            return;
+          }
+
+          resetEditDialogState();
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>プロセス設定編集</DialogTitle>
+            <DialogDescription>
+              ウィンドウタイトルとカテゴリを変更できます。
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4">
+            <div className="grid gap-1">
+              <p className="text-sm font-medium">実行ファイル</p>
+              <p className="text-sm text-muted-foreground break-all">
+                {editingConfig?.executablePath || "-"}
+              </p>
+            </div>
+
+            <div className="grid gap-2">
+              <label
+                htmlFor="edit-process-window-title"
+                className="text-sm font-medium"
+              >
+                ウィンドウタイトル (部分一致)
+              </label>
+              <Input
+                id="edit-process-window-title"
+                value={editingWindowTitle}
+                onChange={(event) => {
+                  setEditingWindowTitle(event.currentTarget.value);
+                  setActionError(null);
+                }}
+              />
+            </div>
+
+            <Field>
+              <FieldLabel>カテゴリ</FieldLabel>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={editingCategoryId}
+                  onValueChange={(value) => {
+                    setEditingCategoryId(value);
+                    setActionError(null);
+                  }}
+                >
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="カテゴリを選択" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {categories.map((category) => (
+                        <SelectItem
+                          key={category.id}
+                          value={category.id.toString()}
+                        >
+                          {category.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setEditingCategoryId("");
+                    setActionError(null);
+                  }}
+                >
+                  クリア
+                </Button>
+              </div>
+            </Field>
+          </div>
+
+          <DialogFooter showCloseButton>
+            <Button
+              onClick={() => void handleUpdateProcessConfig()}
+              disabled={editingConfig === null || savingConfigId !== null}
+            >
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={configToDelete !== null}
+        onOpenChange={(open) => {
+          if (open) {
+            return;
+          }
+
+          setConfigToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>プロセス設定を削除しますか？</AlertDialogTitle>
+            <AlertDialogDescription>
+              {configToDelete
+                ? `「${configToDelete.executablePath}」の設定を削除します。`
+                : "この操作は元に戻せません。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={
+                configToDelete !== null && savingConfigId === configToDelete.id
+              }
+            >
+              キャンセル
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void handleConfirmDeleteProcessConfig()}
+              disabled={
+                configToDelete === null || savingConfigId === configToDelete.id
+              }
+            >
+              削除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

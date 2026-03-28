@@ -311,6 +311,59 @@ export async function addProcessConfig(
   };
 }
 
+export async function updateProcessConfig(
+  processConfigId: number,
+  windowTitle: string,
+  categoryId: number | null,
+): Promise<ProcessConfigListItem> {
+  const normalizedWindowTitle = windowTitle.trim();
+  const db = await getDb();
+
+  await db.execute(
+    "UPDATE process_config SET window_title = ?, category_id = ? WHERE id = ?",
+    [normalizedWindowTitle, categoryId, processConfigId],
+  );
+
+  const updated = await db.select<ProcessConfigRow[]>(
+    `SELECT
+      process_config.id,
+      process_config.executable_path,
+      process_config.window_title,
+      process_config.category_id,
+      category.name AS category_name
+    FROM process_config
+    LEFT JOIN category ON category.id = process_config.category_id
+    WHERE process_config.id = ?
+    LIMIT 1`,
+    [processConfigId],
+  );
+
+  if (updated.length === 0) {
+    throw new Error("プロセス設定の更新に失敗しました。");
+  }
+
+  return {
+    id: updated[0].id,
+    executablePath: updated[0].executable_path,
+    windowTitle: updated[0].window_title,
+    categoryId: updated[0].category_id,
+    categoryName: updated[0].category_name,
+  };
+}
+
+export async function deleteProcessConfig(
+  processConfigId: number,
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE record SET process_config_id = NULL WHERE process_config_id = ?",
+    [processConfigId],
+  );
+  await db.execute("DELETE FROM process_config WHERE id = ?", [
+    processConfigId,
+  ]);
+}
+
 export async function listCategories(): Promise<Category[]> {
   const db = await getDb();
   const rows = await db.select<CategoryRow[]>(
