@@ -12,18 +12,40 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  addCategory,
+  deleteCategory,
+  listCategories,
+  updateCategory,
+} from "@/lib/db";
+import {
   loadSettings,
   setAutoStartEnabled,
   setAutoTrackEnabled,
 } from "@/lib/settings";
+import type { Category } from "@/lib/types";
 
 const LICENSE_LOAD_ERROR_MESSAGE = "ライセンス情報の読み込みに失敗しました。";
 
 export default function OptionsPage() {
   const [autoStartEnabled, setAutoStart] = useState(false);
   const [autoTrackEnabled, setAutoTrack] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const [savingCategoryId, setSavingCategoryId] = useState<number | null>(null);
   const [isLicenseDialogOpen, setIsLicenseDialogOpen] = useState(false);
   const [licenseText, setLicenseText] = useState<string | null>(null);
   const [licenseLoading, setLicenseLoading] = useState(false);
@@ -37,9 +59,10 @@ export default function OptionsPage() {
         setLoading(true);
         setError(null);
 
-        const [settings, autoStartCurrent] = await Promise.all([
+        const [settings, autoStartCurrent, categoryRows] = await Promise.all([
           loadSettings(),
           isEnabled(),
+          listCategories(),
         ]);
 
         if (!mounted) {
@@ -48,6 +71,7 @@ export default function OptionsPage() {
 
         setAutoStart(autoStartCurrent || settings.autoStartEnabled);
         setAutoTrack(settings.autoTrackEnabled);
+        setCategories(categoryRows);
       } catch (e) {
         if (!mounted) {
           return;
@@ -150,6 +174,77 @@ export default function OptionsPage() {
     }
   };
 
+  const handleAddCategory = async () => {
+    try {
+      setAddingCategory(true);
+      setCategoryError(null);
+
+      const category = await addCategory(newCategoryName);
+      setCategories((prev) => [...prev, category]);
+      setNewCategoryName("");
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "カテゴリの追加に失敗しました。";
+      setCategoryError(message);
+    } finally {
+      setAddingCategory(false);
+    }
+  };
+
+  const handleUpdateCategory = async () => {
+    if (!editingCategory) {
+      return;
+    }
+
+    try {
+      setSavingCategoryId(editingCategory.id);
+      setCategoryError(null);
+
+      const updated = await updateCategory(editingCategory.id, editingName);
+      setCategories((prev) =>
+        prev.map((category) =>
+          category.id === updated.id ? updated : category,
+        ),
+      );
+      setEditingCategory(null);
+      setEditingName("");
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "カテゴリの更新に失敗しました。";
+      setCategoryError(message);
+    } finally {
+      setSavingCategoryId(null);
+    }
+  };
+
+  const handleDeleteCategory = async (category: Category) => {
+    if (
+      !window.confirm(
+        `「${category.name}」を削除します。関連するプロセス設定のカテゴリは未設定になります。`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setSavingCategoryId(category.id);
+      setCategoryError(null);
+      await deleteCategory(category.id);
+      setCategories((prev) => prev.filter((item) => item.id !== category.id));
+
+      if (editingCategory?.id === category.id) {
+        setEditingCategory(null);
+        setEditingName("");
+      }
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "カテゴリの削除に失敗しました。";
+      setCategoryError(message);
+    } finally {
+      setSavingCategoryId(null);
+    }
+  };
+
   return (
     <section className="space-y-5">
       <header>
@@ -214,44 +309,165 @@ export default function OptionsPage() {
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {!loading && (
-        <div className="max-w-lg space-y-4 rounded-lg border p-4">
-          <label
-            htmlFor="option-autostart"
-            className="flex items-center justify-between gap-4"
-          >
-            <span className="text-sm font-medium">自動起動を有効にする</span>
-            <Input
-              id="option-autostart"
-              className="h-5 w-5"
-              type="checkbox"
-              checked={autoStartEnabled}
-              onChange={(event) => {
-                void handleAutoStartChange(event.currentTarget.checked);
-              }}
-            />
-          </label>
+        <div className="space-y-5">
+          <div className="max-w-lg space-y-4 rounded-lg border p-4">
+            <label
+              htmlFor="option-autostart"
+              className="flex items-center justify-between gap-4"
+            >
+              <span className="text-sm font-medium">自動起動を有効にする</span>
+              <Input
+                id="option-autostart"
+                className="h-5 w-5"
+                type="checkbox"
+                checked={autoStartEnabled}
+                onChange={(event) => {
+                  void handleAutoStartChange(event.currentTarget.checked);
+                }}
+              />
+            </label>
 
-          <p className="text-xs text-muted-foreground">
-            有効化時はアプリ自動起動と自動打刻有効化を同時に設定します。
-          </p>
+            <p className="text-xs text-muted-foreground">
+              有効化時はアプリ自動起動と自動打刻有効化を同時に設定します。
+            </p>
 
-          <label
-            htmlFor="option-autotrack"
-            className="flex items-center justify-between gap-4"
-          >
-            <span className="text-sm font-medium">自動打刻を有効にする</span>
-            <Input
-              id="option-autotrack"
-              className="h-5 w-5"
-              type="checkbox"
-              checked={autoTrackEnabled}
-              onChange={(event) => {
-                void handleAutoTrackChange(event.currentTarget.checked);
-              }}
-            />
-          </label>
+            <label
+              htmlFor="option-autotrack"
+              className="flex items-center justify-between gap-4"
+            >
+              <span className="text-sm font-medium">自動打刻を有効にする</span>
+              <Input
+                id="option-autotrack"
+                className="h-5 w-5"
+                type="checkbox"
+                checked={autoTrackEnabled}
+                onChange={(event) => {
+                  void handleAutoTrackChange(event.currentTarget.checked);
+                }}
+              />
+            </label>
+          </div>
+
+          <section className="space-y-4 rounded-lg border p-4">
+            <header className="space-y-1">
+              <h2 className="text-lg font-semibold">カテゴリ</h2>
+              <p className="text-sm text-muted-foreground">
+                プロセス設定に紐づけるカテゴリを追加・編集・削除できます。
+              </p>
+            </header>
+
+            <div className="flex gap-3">
+              <Input
+                value={newCategoryName}
+                onChange={(event) => {
+                  setNewCategoryName(event.currentTarget.value);
+                  setCategoryError(null);
+                }}
+                placeholder="例: Study"
+              />
+              <Button
+                onClick={() => void handleAddCategory()}
+                disabled={addingCategory}
+              >
+                {addingCategory ? "追加中..." : "カテゴリ追加"}
+              </Button>
+            </div>
+
+            {categoryError && (
+              <p className="text-sm text-destructive">{categoryError}</p>
+            )}
+
+            {categories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                カテゴリはまだありません。
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>ID</TableHead>
+                      <TableHead>名前</TableHead>
+                      <TableHead className="w-40">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {categories.map((category) => (
+                      <TableRow key={category.id}>
+                        <TableCell>{category.id}</TableCell>
+                        <TableCell>{category.name}</TableCell>
+                        <TableCell className="space-x-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setEditingCategory(category);
+                              setEditingName(category.name);
+                              setCategoryError(null);
+                            }}
+                            disabled={savingCategoryId === category.id}
+                          >
+                            編集
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => void handleDeleteCategory(category)}
+                            disabled={savingCategoryId === category.id}
+                          >
+                            削除
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
         </div>
       )}
+
+      <Dialog
+        open={editingCategory !== null}
+        onOpenChange={(open) => {
+          if (open) {
+            return;
+          }
+
+          setEditingCategory(null);
+          setEditingName("");
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>カテゴリ編集</DialogTitle>
+          </DialogHeader>
+
+          <div className="grid gap-2">
+            <label htmlFor="edit-category-name" className="text-sm font-medium">
+              カテゴリ名
+            </label>
+            <Input
+              id="edit-category-name"
+              value={editingName}
+              onChange={(event) => {
+                setEditingName(event.currentTarget.value);
+                setCategoryError(null);
+              }}
+            />
+          </div>
+
+          <DialogFooter showCloseButton>
+            <Button
+              onClick={() => void handleUpdateCategory()}
+              disabled={editingCategory === null || savingCategoryId !== null}
+            >
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

@@ -19,8 +19,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { addProcessConfig, listProcessConfigs } from "@/lib/db";
-import type { ProcessConfigListItem } from "@/lib/types";
+import {
+  addProcessConfig,
+  listCategories,
+  listProcessConfigs,
+  updateProcessConfigCategory,
+} from "@/lib/db";
+import type { Category, ProcessConfigListItem } from "@/lib/types";
 
 type ProcessSearchItem = {
   pid: number;
@@ -38,6 +43,7 @@ const SELECT_PROCESS_ERROR = "追加するプロセスを選択してくださ�
 
 export default function ProcessConfigsPage() {
   const [configs, setConfigs] = useState<ProcessConfigListItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -49,6 +55,8 @@ export default function ProcessConfigsPage() {
   );
   const [addError, setAddError] = useState<string | null>(null);
   const [addingPath, setAddingPath] = useState<string | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [updatingConfigId, setUpdatingConfigId] = useState<number | null>(null);
   const [windowTitle, setWindowTitle] = useState("");
   const [selectedProcessIndex, setSelectedProcessIndex] = useState<
     number | null
@@ -62,13 +70,17 @@ export default function ProcessConfigsPage() {
         setLoading(true);
         setError(null);
 
-        const rows = await listProcessConfigs();
+        const [rows, categoryRows] = await Promise.all([
+          listProcessConfigs(),
+          listCategories(),
+        ]);
 
         if (!mounted) {
           return;
         }
 
         setConfigs(rows);
+        setCategories(categoryRows);
       } catch (e) {
         if (!mounted) {
           return;
@@ -98,6 +110,7 @@ export default function ProcessConfigsPage() {
     setAddError(null);
     setSearchLoading(false);
     setAddingPath(null);
+    setSelectedCategoryId("");
     setWindowTitle("");
     setSelectedProcessIndex(null);
   };
@@ -151,9 +164,11 @@ export default function ProcessConfigsPage() {
       setAddingPath(process.executable_path);
       setAddError(null);
 
+      const categoryId = selectedCategoryId ? Number(selectedCategoryId) : null;
       const result = await addProcessConfig(
         process.executable_path,
         windowTitle,
+        categoryId,
       );
 
       if (!result.inserted) {
@@ -189,7 +204,42 @@ export default function ProcessConfigsPage() {
       return;
     }
 
-    setWindowTitle((current) => (current === "" ? defaultWindowTitle : current));
+    setWindowTitle((current) =>
+      current === "" ? defaultWindowTitle : current,
+    );
+  };
+
+  const handleCategoryChange = async (
+    configId: number,
+    nextCategoryId: string,
+  ) => {
+    try {
+      setUpdatingConfigId(configId);
+      setError(null);
+
+      const categoryId = nextCategoryId ? Number(nextCategoryId) : null;
+      await updateProcessConfigCategory(configId, categoryId);
+
+      setConfigs((prev) =>
+        prev.map((config) =>
+          config.id === configId
+            ? {
+                ...config,
+                categoryId,
+                categoryName:
+                  categories.find((category) => category.id === categoryId)
+                    ?.name ?? null,
+              }
+            : config,
+        ),
+      );
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "カテゴリの更新に失敗しました。";
+      setError(message);
+    } finally {
+      setUpdatingConfigId(null);
+    }
   };
 
   return (
@@ -337,6 +387,31 @@ export default function ProcessConfigsPage() {
                     入力した文字列を含むウィンドウタイトルのプロセスに一致します。空欄の場合は実行ファイルのみで判定します。
                   </p>
                 </div>
+
+                <div className="grid gap-2">
+                  <label
+                    htmlFor="process-category"
+                    className="text-sm font-medium"
+                  >
+                    カテゴリ
+                  </label>
+                  <select
+                    id="process-category"
+                    className="flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm shadow-xs"
+                    value={selectedCategoryId}
+                    onChange={(event) => {
+                      setSelectedCategoryId(event.currentTarget.value);
+                      setAddError(null);
+                    }}
+                  >
+                    <option value="">なし</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id.toString()}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <DialogFooter showCloseButton>
@@ -375,6 +450,7 @@ export default function ProcessConfigsPage() {
                 <th className="px-3 py-2">ID</th>
                 <th className="px-3 py-2">実行ファイル</th>
                 <th className="px-3 py-2">ウィンドウタイトル</th>
+                <th className="px-3 py-2">カテゴリ</th>
               </tr>
             </thead>
             <tbody>
@@ -383,6 +459,29 @@ export default function ProcessConfigsPage() {
                   <td className="px-3 py-2">{config.id}</td>
                   <td className="px-3 py-2">{config.executablePath || "-"}</td>
                   <td className="px-3 py-2">{config.windowTitle || "-"}</td>
+                  <td className="px-3 py-2">
+                    <select
+                      className="flex h-9 min-w-36 rounded-md border bg-transparent px-3 py-1 text-sm shadow-xs"
+                      value={config.categoryId?.toString() ?? ""}
+                      onChange={(event) => {
+                        void handleCategoryChange(
+                          config.id,
+                          event.currentTarget.value,
+                        );
+                      }}
+                      disabled={updatingConfigId === config.id}
+                    >
+                      <option value="">なし</option>
+                      {categories.map((category) => (
+                        <option
+                          key={category.id}
+                          value={category.id.toString()}
+                        >
+                          {category.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -1,5 +1,6 @@
 import Database from "@tauri-apps/plugin-sql";
 import type {
+  Category,
   ProcessConfig,
   ProcessConfigListItem,
   TimeRecord,
@@ -13,12 +14,25 @@ type RecordRow = {
   end_time: number | null;
   description: string;
   is_auto: number;
+  process_config_id: number | null;
+  category_name: string | null;
 };
 
 type ProcessConfigRow = {
   id: number;
   executable_path: string;
   window_title: string;
+  category_id: number | null;
+  category_name: string | null;
+};
+
+type CategoryRow = {
+  id: number;
+  name: string;
+};
+
+type TableInfoRow = {
+  name: string;
 };
 
 export type AddProcessConfigResult = {
@@ -35,7 +49,28 @@ function mapRecord(row: RecordRow): TimeRecord {
     endTime: row.end_time,
     description: row.description,
     isAuto: row.is_auto !== 0,
+    processConfigId: row.process_config_id,
+    categoryName: row.category_name,
   };
+}
+
+async function ensureColumn(
+  db: Database,
+  tableName: "record" | "process_config",
+  columnName: string,
+  definition: string,
+) {
+  const rows = await db.select<TableInfoRow[]>(
+    `PRAGMA table_info(${tableName})`,
+  );
+
+  if (rows.some((row) => row.name === columnName)) {
+    return;
+  }
+
+  await db.execute(
+    `ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`,
+  );
 }
 
 async function getDb(): Promise<Database> {
@@ -50,7 +85,8 @@ async function getDb(): Promise<Database> {
           start_time INTEGER NOT NULL,
           end_time INTEGER,
           description TEXT NOT NULL DEFAULT '',
-          is_auto INTEGER NOT NULL DEFAULT 0
+          is_auto INTEGER NOT NULL DEFAULT 0,
+          process_config_id INTEGER
         )
       `);
 
@@ -58,9 +94,25 @@ async function getDb(): Promise<Database> {
         CREATE TABLE IF NOT EXISTS process_config (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           executable_path TEXT NOT NULL DEFAULT '',
-          window_title TEXT NOT NULL DEFAULT ''
+          window_title TEXT NOT NULL DEFAULT '',
+          category_id INTEGER
         )
       `);
+
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS category (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL UNIQUE
+        )
+      `);
+
+      await ensureColumn(db, "record", "process_config_id", "INTEGER");
+      await ensureColumn(db, "process_config", "category_id", "INTEGER");
+
+      await db.execute(
+        "INSERT OR IGNORE INTO category (name) VALUES (?), (?)",
+        ["Home", "Work"],
+      );
 
       return db;
     })();
@@ -72,7 +124,19 @@ async function getDb(): Promise<Database> {
 export async function getActiveRecords(): Promise<TimeRecord[]> {
   const db = await getDb();
   const rows = await db.select<RecordRow[]>(
-    "SELECT id, start_time, end_time, description, is_auto FROM record WHERE end_time IS NULL ORDER BY start_time DESC",
+    `SELECT
+      record.id,
+      record.start_time,
+      record.end_time,
+      record.description,
+      record.is_auto,
+      record.process_config_id,
+      category.name AS category_name
+    FROM record
+    LEFT JOIN process_config ON process_config.id = record.process_config_id
+    LEFT JOIN category ON category.id = process_config.category_id
+    WHERE record.end_time IS NULL
+    ORDER BY record.start_time DESC`,
   );
   return rows.map(mapRecord);
 }
@@ -80,6 +144,7 @@ export async function getActiveRecords(): Promise<TimeRecord[]> {
 export async function startRecord(
   description: string,
   isAuto: boolean,
+  processConfigId: number | null = null,
 ): Promise<void> {
   const db = await getDb();
   const nowSec = Math.floor(Date.now() / 1000);
@@ -97,8 +162,8 @@ export async function startRecord(
   }
 
   await db.execute(
-    "INSERT INTO record (start_time, end_time, description, is_auto) VALUES (?, NULL, ?, ?)",
-    [nowSec, normalizedDescription, isAuto ? 1 : 0],
+    "INSERT INTO record (start_time, end_time, description, is_auto, process_config_id) VALUES (?, NULL, ?, ?, ?)",
+    [nowSec, normalizedDescription, isAuto ? 1 : 0, processConfigId],
   );
 }
 
@@ -129,7 +194,18 @@ export async function stopAllActiveRecords(): Promise<boolean> {
 export async function listRecords(): Promise<TimeRecord[]> {
   const db = await getDb();
   const rows = await db.select<RecordRow[]>(
-    "SELECT id, start_time, end_time, description, is_auto FROM record ORDER BY start_time DESC",
+    `SELECT
+      record.id,
+      record.start_time,
+      record.end_time,
+      record.description,
+      record.is_auto,
+      record.process_config_id,
+      category.name AS category_name
+    FROM record
+    LEFT JOIN process_config ON process_config.id = record.process_config_id
+    LEFT JOIN category ON category.id = process_config.category_id
+    ORDER BY record.start_time DESC`,
   );
 
   return rows.map(mapRecord);
@@ -138,13 +214,24 @@ export async function listRecords(): Promise<TimeRecord[]> {
 export async function getProcessConfig(): Promise<ProcessConfig> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path, window_title FROM process_config ORDER BY id ASC",
+    `SELECT
+      process_config.id,
+      process_config.executable_path,
+      process_config.window_title,
+      process_config.category_id,
+      category.name AS category_name
+    FROM process_config
+    LEFT JOIN category ON category.id = process_config.category_id
+    ORDER BY process_config.id ASC`,
   );
 
   return {
     items: rows.map((row) => ({
+      id: row.id,
       executablePath: row.executable_path,
       windowTitle: row.window_title,
+      categoryId: row.category_id,
+      categoryName: row.category_name,
     })),
   };
 }
@@ -152,19 +239,30 @@ export async function getProcessConfig(): Promise<ProcessConfig> {
 export async function listProcessConfigs(): Promise<ProcessConfigListItem[]> {
   const db = await getDb();
   const rows = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path, window_title FROM process_config ORDER BY id ASC",
+    `SELECT
+      process_config.id,
+      process_config.executable_path,
+      process_config.window_title,
+      process_config.category_id,
+      category.name AS category_name
+    FROM process_config
+    LEFT JOIN category ON category.id = process_config.category_id
+    ORDER BY process_config.id ASC`,
   );
 
   return rows.map((row) => ({
     id: row.id,
     executablePath: row.executable_path,
     windowTitle: row.window_title,
+    categoryId: row.category_id,
+    categoryName: row.category_name,
   }));
 }
 
 export async function addProcessConfig(
   executablePath: string,
   windowTitle: string,
+  categoryId: number | null,
 ): Promise<AddProcessConfigResult> {
   const normalized = executablePath.trim();
   const normalizedWindowTitle = windowTitle.trim();
@@ -175,7 +273,17 @@ export async function addProcessConfig(
 
   const db = await getDb();
   const existing = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path, window_title FROM process_config WHERE executable_path = ? AND window_title = ? ORDER BY id ASC LIMIT 1",
+    `SELECT
+      process_config.id,
+      process_config.executable_path,
+      process_config.window_title,
+      process_config.category_id,
+      category.name AS category_name
+    FROM process_config
+    LEFT JOIN category ON category.id = process_config.category_id
+    WHERE process_config.executable_path = ? AND process_config.window_title = ?
+    ORDER BY process_config.id ASC
+    LIMIT 1`,
     [normalized, normalizedWindowTitle],
   );
 
@@ -186,17 +294,29 @@ export async function addProcessConfig(
         id: existing[0].id,
         executablePath: existing[0].executable_path,
         windowTitle: existing[0].window_title,
+        categoryId: existing[0].category_id,
+        categoryName: existing[0].category_name,
       },
     };
   }
 
   await db.execute(
-    "INSERT INTO process_config (executable_path, window_title) VALUES (?, ?)",
-    [normalized, normalizedWindowTitle],
+    "INSERT INTO process_config (executable_path, window_title, category_id) VALUES (?, ?, ?)",
+    [normalized, normalizedWindowTitle, categoryId],
   );
 
   const inserted = await db.select<ProcessConfigRow[]>(
-    "SELECT id, executable_path, window_title FROM process_config WHERE executable_path = ? AND window_title = ? ORDER BY id DESC LIMIT 1",
+    `SELECT
+      process_config.id,
+      process_config.executable_path,
+      process_config.window_title,
+      process_config.category_id,
+      category.name AS category_name
+    FROM process_config
+    LEFT JOIN category ON category.id = process_config.category_id
+    WHERE process_config.executable_path = ? AND process_config.window_title = ?
+    ORDER BY process_config.id DESC
+    LIMIT 1`,
     [normalized, normalizedWindowTitle],
   );
 
@@ -210,6 +330,105 @@ export async function addProcessConfig(
       id: inserted[0].id,
       executablePath: inserted[0].executable_path,
       windowTitle: inserted[0].window_title,
+      categoryId: inserted[0].category_id,
+      categoryName: inserted[0].category_name,
     },
   };
+}
+
+export async function updateProcessConfigCategory(
+  processConfigId: number,
+  categoryId: number | null,
+): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE process_config SET category_id = ? WHERE id = ?", [
+    categoryId,
+    processConfigId,
+  ]);
+}
+
+export async function listCategories(): Promise<Category[]> {
+  const db = await getDb();
+  const rows = await db.select<CategoryRow[]>(
+    "SELECT id, name FROM category ORDER BY id ASC",
+  );
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+  }));
+}
+
+export async function addCategory(name: string): Promise<Category> {
+  const normalized = name.trim();
+
+  if (!normalized) {
+    throw new Error("カテゴリ名を入力してください。");
+  }
+
+  const db = await getDb();
+  const existing = await db.select<CategoryRow[]>(
+    "SELECT id, name FROM category WHERE name = ? ORDER BY id ASC LIMIT 1",
+    [normalized],
+  );
+
+  if (existing.length > 0) {
+    throw new Error("同じ名前のカテゴリは既に存在します。");
+  }
+
+  await db.execute("INSERT INTO category (name) VALUES (?)", [normalized]);
+
+  const inserted = await db.select<CategoryRow[]>(
+    "SELECT id, name FROM category WHERE name = ? ORDER BY id DESC LIMIT 1",
+    [normalized],
+  );
+
+  if (inserted.length === 0) {
+    throw new Error("カテゴリの追加に失敗しました。");
+  }
+
+  return {
+    id: inserted[0].id,
+    name: inserted[0].name,
+  };
+}
+
+export async function updateCategory(
+  categoryId: number,
+  name: string,
+): Promise<Category> {
+  const normalized = name.trim();
+
+  if (!normalized) {
+    throw new Error("カテゴリ名を入力してください。");
+  }
+
+  const db = await getDb();
+  const existing = await db.select<CategoryRow[]>(
+    "SELECT id, name FROM category WHERE name = ? AND id <> ? ORDER BY id ASC LIMIT 1",
+    [normalized, categoryId],
+  );
+
+  if (existing.length > 0) {
+    throw new Error("同じ名前のカテゴリは既に存在します。");
+  }
+
+  await db.execute("UPDATE category SET name = ? WHERE id = ?", [
+    normalized,
+    categoryId,
+  ]);
+
+  return {
+    id: categoryId,
+    name: normalized,
+  };
+}
+
+export async function deleteCategory(categoryId: number): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE process_config SET category_id = NULL WHERE category_id = ?",
+    [categoryId],
+  );
+  await db.execute("DELETE FROM category WHERE id = ?", [categoryId]);
 }

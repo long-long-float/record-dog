@@ -15,6 +15,12 @@ type DaySummary = {
   recordCount: number;
 };
 
+type CategorySummary = {
+  categoryName: string;
+  totalSeconds: number;
+  recordCount: number;
+};
+
 function startOfDay(date: Date): Date {
   const next = new Date(date);
   next.setHours(0, 0, 0, 0);
@@ -193,6 +199,44 @@ export default function RecordsPage() {
     );
   }, [records, selectedDaySummary]);
 
+  const selectedDayCategorySummaries = useMemo<CategorySummary[]>(() => {
+    const map = new Map<string, CategorySummary>();
+
+    for (const record of selectedDayRecords) {
+      const categoryName = record.categoryName ?? "未分類";
+      const overlapSeconds = getRecordOverlapSeconds(
+        record,
+        selectedDaySummary.startTime,
+        selectedDaySummary.endTime,
+      );
+
+      if (overlapSeconds <= 0) {
+        continue;
+      }
+
+      const existing = map.get(categoryName);
+      if (existing) {
+        existing.totalSeconds += overlapSeconds;
+        existing.recordCount += 1;
+        continue;
+      }
+
+      map.set(categoryName, {
+        categoryName,
+        totalSeconds: overlapSeconds,
+        recordCount: 1,
+      });
+    }
+
+    return [...map.values()].sort((left, right) =>
+      left.categoryName.localeCompare(right.categoryName, "ja"),
+    );
+  }, [
+    selectedDayRecords,
+    selectedDaySummary.endTime,
+    selectedDaySummary.startTime,
+  ]);
+
   const moveToToday = () => {
     setSelectedDate(today);
     setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -282,6 +326,34 @@ export default function RecordsPage() {
               </p>
             </header>
 
+            {selectedDayCategorySummaries.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">カテゴリ別集計</h3>
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full border-collapse text-sm">
+                    <thead className="bg-muted/40 text-left">
+                      <tr>
+                        <th className="px-3 py-2">カテゴリ</th>
+                        <th className="px-3 py-2">記録数</th>
+                        <th className="px-3 py-2">作業時間</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedDayCategorySummaries.map((summary) => (
+                        <tr key={summary.categoryName} className="border-t">
+                          <td className="px-3 py-2">{summary.categoryName}</td>
+                          <td className="px-3 py-2">{summary.recordCount}</td>
+                          <td className="px-3 py-2">
+                            {formatDuration(summary.totalSeconds)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
             {selectedDayRecords.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 この日の記録はありません。
@@ -295,6 +367,7 @@ export default function RecordsPage() {
                       <th className="px-3 py-2">終了</th>
                       <th className="px-3 py-2">作業時間</th>
                       <th className="px-3 py-2">記録種別</th>
+                      <th className="px-3 py-2">カテゴリ</th>
                       <th className="px-3 py-2">説明</th>
                     </tr>
                   </thead>
@@ -314,6 +387,9 @@ export default function RecordsPage() {
                         </td>
                         <td className="px-3 py-2">
                           {record.isAuto ? "自動" : "手動"}
+                        </td>
+                        <td className="px-3 py-2">
+                          {record.categoryName || "-"}
                         </td>
                         <td className="px-3 py-2">
                           {record.description || "-"}
