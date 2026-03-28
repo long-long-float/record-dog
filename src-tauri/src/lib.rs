@@ -136,8 +136,11 @@ fn enumerate_windows() -> Vec<WindowInfo> {
         },
     };
 
+    // TODO: requestは設定画面などでユーザーのアクションに応じてするように修正する
     let acs = ScreenCaptureAccess;
-    acs.request();
+    if !acs.preflight() {
+        acs.request();
+    }
 
     let Some(window_list) = create_window_list(kCGWindowListOptionAll, kCGNullWindowID)
         .and_then(create_description_from_array)
