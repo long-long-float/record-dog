@@ -10,7 +10,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -388,30 +397,40 @@ export default function ProcessConfigsPage() {
                   </p>
                 </div>
 
-                <div className="grid gap-2">
-                  <label
-                    htmlFor="process-category"
-                    className="text-sm font-medium"
-                  >
-                    カテゴリ
-                  </label>
-                  <select
-                    id="process-category"
-                    className="flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm shadow-xs"
-                    value={selectedCategoryId}
-                    onChange={(event) => {
-                      setSelectedCategoryId(event.currentTarget.value);
-                      setAddError(null);
-                    }}
-                  >
-                    <option value="">なし</option>
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id.toString()}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <Field>
+                  <FieldLabel>カテゴリ</FieldLabel>
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={selectedCategoryId}
+                      onValueChange={(value) => {
+                        setSelectedCategoryId(value);
+                        setAddError(null);
+                      }}
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="カテゴリを選択" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {categories.map((category) => (
+                            <SelectItem
+                              key={category.id}
+                              value={category.id.toString()}
+                            >
+                              {category.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      variant="outline"
+                      onClick={() => setSelectedCategoryId("")}
+                    >
+                      クリア
+                    </Button>
+                  </div>
+                </Field>
               </div>
 
               <DialogFooter showCloseButton>
