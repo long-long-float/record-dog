@@ -276,7 +276,7 @@ export default function Recorder() {
               continue;
             }
 
-            await startRecord(autoDescription, true);
+            await startRecord(autoDescription, true, processConfig.id);
           }
 
           for (const activeAutoRecord of activeAutoRecords) {
@@ -327,7 +327,7 @@ export default function Recorder() {
   const handleManualStart = async (description: string) => {
     try {
       setErrorMessage(null);
-      await startRecord(description, false);
+      await startRecord(description, false, null);
       const current = await getActiveRecords();
       setActiveRecords(current);
       setElapsed(getElapsed(getPrimaryActiveRecord(current)));

@@ -4,6 +4,8 @@ export type TimeRecord = {
   endTime: number | null;
   description: string;
   isAuto: boolean;
+  processConfigId: number | null;
+  categoryName: string | null;
 };
 
 export type ProcessConfig = {
@@ -11,17 +13,27 @@ export type ProcessConfig = {
 };
 
 export type ProcessConfigItem = {
+  id: number;
   executablePath: string;
   windowTitle: string;
+  categoryId: number | null;
+  categoryName: string | null;
 };
 
 export type ProcessConfigListItem = {
   id: number;
   executablePath: string;
   windowTitle: string;
+  categoryId: number | null;
+  categoryName: string | null;
 };
 
 export type AppSettings = {
   autoStartEnabled: boolean;
   autoTrackEnabled: boolean;
+};
+
+export type Category = {
+  id: number;
+  name: string;
 };
