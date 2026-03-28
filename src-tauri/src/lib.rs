@@ -127,6 +127,7 @@ fn enumerate_windows() -> Vec<WindowInfo> {
 
 #[cfg(target_os = "macos")]
 fn enumerate_windows() -> Vec<WindowInfo> {
+    use core_foundation::string::CFString;
     use core_graphics::{
         access::ScreenCaptureAccess,
         window::{
@@ -138,11 +139,36 @@ fn enumerate_windows() -> Vec<WindowInfo> {
     let acs = ScreenCaptureAccess;
     acs.request();
 
-    let window_list = create_window_list(kCGWindowListOptionAll, kCGNullWindowID)
-        .and_then(create_description_from_array);
-    println!("{:#?}", window_list);
+    let Some(window_list) = create_window_list(kCGWindowListOptionAll, kCGNullWindowID)
+        .and_then(create_description_from_array)
+        .map(|window_list| {
+            window_list
+                .into_iter()
+                .filter_map(|window| {
+                    use core_foundation::number::CFNumber;
 
-    Vec::new()
+                    let pid = window
+                        .find(CFString::new("kCGWindowOwnerPID"))
+                        .and_then(|pid| pid.downcast::<CFNumber>())?
+                        .to_i32()? as u32;
+                    let title = window
+                        .find(CFString::new("kCGWindowName"))
+                        .and_then(|title| title.downcast::<CFString>())
+                        .map(|s| s.to_string().trim().to_string())
+                        .unwrap_or(String::new());
+
+                    Some(WindowInfo { pid, title })
+                })
+                .collect::<Vec<WindowInfo>>()
+        })
+    else {
+        eprintln!(
+            "Failed to enumerate windows on macOS. Ensure the app has Screen Recording permission."
+        );
+        return Vec::new();
+    };
+
+    window_list
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -154,6 +180,10 @@ fn window_titles_by_pid() -> HashMap<u32, Vec<String>> {
     let mut window_titles = HashMap::new();
 
     for window in enumerate_windows() {
+        if window.title.is_empty() {
+            continue;
+        }
+
         window_titles
             .entry(window.pid)
             .or_insert_with(Vec::new)
