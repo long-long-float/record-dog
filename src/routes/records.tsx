@@ -6,6 +6,7 @@ import type { TimeRecord } from "@/lib/types";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
 const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
+const UNCATEGORIZED_LABEL = "未分類";
 
 type DaySummary = {
   date: Date;
@@ -203,7 +204,7 @@ export default function RecordsPage() {
     const map = new Map<string, CategorySummary>();
 
     for (const record of selectedDayRecords) {
-      const categoryName = record.categoryName ?? "未分類";
+      const categoryName = record.categoryName ?? UNCATEGORIZED_LABEL;
       const overlapSeconds = getRecordOverlapSeconds(
         record,
         selectedDaySummary.startTime,

@@ -7,6 +7,7 @@ import type {
 } from "@/lib/types";
 
 const DB_URL = "sqlite:record_dog.db";
+const DEFAULT_CATEGORIES = ["Home", "Work"] as const;
 
 type RecordRow = {
   id: number;
@@ -111,7 +112,7 @@ async function getDb(): Promise<Database> {
 
       await db.execute(
         "INSERT OR IGNORE INTO category (name) VALUES (?), (?)",
-        ["Home", "Work"],
+        [...DEFAULT_CATEGORIES],
       );
 
       return db;
