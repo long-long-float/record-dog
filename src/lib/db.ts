@@ -32,10 +32,6 @@ type CategoryRow = {
   name: string;
 };
 
-type TableInfoRow = {
-  name: string;
-};
-
 export type AddProcessConfigResult = {
   inserted: boolean;
   item: ProcessConfigListItem;
@@ -53,25 +49,6 @@ function mapRecord(row: RecordRow): TimeRecord {
     processConfigId: row.process_config_id,
     categoryName: row.category_name,
   };
-}
-
-async function ensureColumn(
-  db: Database,
-  tableName: "record" | "process_config",
-  columnName: string,
-  definition: string,
-) {
-  const rows = await db.select<TableInfoRow[]>(
-    `PRAGMA table_info(${tableName})`,
-  );
-
-  if (rows.some((row) => row.name === columnName)) {
-    return;
-  }
-
-  await db.execute(
-    `ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`,
-  );
 }
 
 async function getDb(): Promise<Database> {
@@ -106,9 +83,6 @@ async function getDb(): Promise<Database> {
           name TEXT NOT NULL UNIQUE
         )
       `);
-
-      await ensureColumn(db, "record", "process_config_id", "INTEGER");
-      await ensureColumn(db, "process_config", "category_id", "INTEGER");
 
       await db.execute(
         "INSERT OR IGNORE INTO category (name) VALUES (?), (?)",
