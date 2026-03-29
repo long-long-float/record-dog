@@ -5,7 +5,7 @@ import { TrayIcon } from "@tauri-apps/api/tray";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { error } from "@tauri-apps/plugin-log";
 import { exit } from "@tauri-apps/plugin-process";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useOutletContext } from "react-router";
 import {
   getActiveRecords,
@@ -86,6 +86,7 @@ export default function Recorder() {
     () => getPrimaryActiveRecord(activeRecords),
     [activeRecords],
   );
+  const trayRef = useRef<TrayIcon | null>(null);
 
   const [displayCount, setDisplayCount] = useState(0);
 
@@ -97,7 +98,7 @@ export default function Recorder() {
     const init = async () => {
       const appWindow = getCurrentWindow();
 
-      await TrayIcon.new({
+      trayRef.current = await TrayIcon.new({
         icon: (await defaultWindowIcon()) || undefined,
         menu: await Menu.new({
           items: [
@@ -301,6 +302,20 @@ export default function Recorder() {
       window.clearInterval(interval);
     };
   }, [autoTrackEnabled]);
+
+  // 記録中かどうかをタスクトレイに表示する
+  useEffect(() => {
+    (async () => {
+      if (activeRecords.length > 0) {
+        trayRef.current?.setIcon("icons/icon-recording.png");
+      } else {
+        const defaultIcon = await defaultWindowIcon();
+        if (defaultIcon) {
+          trayRef.current?.setIcon(defaultIcon);
+        }
+      }
+    })();
+  }, [activeRecords]);
 
   const [countLabel, countToShow] = useMemo(() => {
     return formatDuration(elapsed, displayCount % 2 === 0);
