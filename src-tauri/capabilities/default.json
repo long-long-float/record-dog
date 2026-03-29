@@ -16,9 +16,7 @@
     "core:window:allow-show",
     "core:window:allow-hide",
     "core:window:allow-destroy",
-    "core:window:allow-set-icon",
     "core:app:allow-default-window-icon",
-    "core:path:default",
     "process:default",
     "log:default"
   ]
