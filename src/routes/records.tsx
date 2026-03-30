@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  RecordTimeline,
+  type TimelineRow,
+  type TimelineSegment,
+} from "@/components/record-timeline";
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { listRecords } from "@/lib/db";
@@ -88,6 +93,11 @@ function getDateKey(date: Date): string {
   return `${date.getFullYear()}-${(date.getMonth() + 1)
     .toString()
     .padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
+}
+
+function formatTimelineRowLabel(label: string): string {
+  const normalized = label.trim();
+  return normalized.length > 0 ? normalized : "自動記録";
 }
 
 export default function RecordsPage() {
@@ -199,6 +209,82 @@ export default function RecordsPage() {
         ) > 0,
     );
   }, [records, selectedDaySummary]);
+
+  const selectedDayTimelineRows = useMemo<TimelineRow[]>(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const autoRows = new Map<string, TimelineSegment[]>();
+    const manualSegments: TimelineSegment[] = [];
+
+    for (const record of selectedDayRecords) {
+      const recordEnd = record.endTime ?? now;
+      const overlapStart = Math.max(
+        record.startTime,
+        selectedDaySummary.startTime,
+      );
+      const overlapEnd = Math.min(recordEnd, selectedDaySummary.endTime);
+
+      if (overlapEnd <= overlapStart) {
+        continue;
+      }
+
+      const startPercent =
+        ((overlapStart - selectedDaySummary.startTime) / DAY_IN_SECONDS) * 100;
+      const endPercent =
+        ((overlapEnd - selectedDaySummary.startTime) / DAY_IN_SECONDS) * 100;
+
+      const segment: TimelineSegment = {
+        id: record.id,
+        startPercent,
+        endPercent,
+        startLabel: formatTimestamp(overlapStart),
+        endLabel: record.endTime ? formatTimestamp(overlapEnd) : "進行中",
+        durationLabel: formatDuration(overlapEnd - overlapStart),
+        recordTypeLabel: record.isAuto ? "自動" : "手動",
+        categoryLabel: record.categoryName || "-",
+        descriptionLabel: record.description || "-",
+      };
+
+      if (!record.isAuto) {
+        manualSegments.push(segment);
+        continue;
+      }
+
+      const autoRowLabel = formatTimelineRowLabel(record.description || "");
+      const existing = autoRows.get(autoRowLabel);
+
+      if (existing) {
+        existing.push(segment);
+      } else {
+        autoRows.set(autoRowLabel, [segment]);
+      }
+    }
+
+    const rows: TimelineRow[] = [...autoRows.entries()]
+      .sort(([left], [right]) => left.localeCompare(right, "ja"))
+      .map(([label, segments]) => ({
+        key: `auto-${label}`,
+        label,
+        segments: [...segments].sort(
+          (left, right) => left.startPercent - right.startPercent,
+        ),
+      }));
+
+    if (manualSegments.length > 0) {
+      rows.push({
+        key: "manual",
+        label: "手動",
+        segments: [...manualSegments].sort(
+          (left, right) => left.startPercent - right.startPercent,
+        ),
+      });
+    }
+
+    return rows;
+  }, [
+    selectedDayRecords,
+    selectedDaySummary.endTime,
+    selectedDaySummary.startTime,
+  ]);
 
   const selectedDayCategorySummaries = useMemo<CategorySummary[]>(() => {
     const map = new Map<string, CategorySummary>();
@@ -326,6 +412,17 @@ export default function RecordsPage() {
                 合計作業時間: {formatDuration(selectedDaySummary.totalSeconds)}
               </p>
             </header>
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-medium">1日のタイムライン</h3>
+              {selectedDayTimelineRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  この日のタイムラインに表示する記録はありません。
+                </p>
+              ) : (
+                <RecordTimeline rows={selectedDayTimelineRows} />
+              )}
+            </section>
 
             {selectedDayCategorySummaries.length > 0 && (
               <section className="space-y-2">
