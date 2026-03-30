@@ -6,6 +6,8 @@ export type TimeRecord = {
   isAuto: boolean;
   processConfigId: number | null;
   categoryName: string | null;
+  processExecutablePath: string | null;
+  processWindowTitle: string | null;
 };
 
 export type ProcessConfig = {

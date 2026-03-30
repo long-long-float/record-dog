@@ -98,6 +98,10 @@ export default function Recorder() {
     const init = async () => {
       const appWindow = getCurrentWindow();
 
+      if (trayRef.current) {
+        return;
+      }
+
       trayRef.current = await TrayIcon.new({
         icon: (await defaultWindowIcon()) || undefined,
         menu: await Menu.new({
@@ -165,6 +169,10 @@ export default function Recorder() {
 
     return () => {
       unlisten?.();
+
+      trayRef.current?.close();
+      trayRef.current = null;
+
       cancelled = true;
     };
   }, []);

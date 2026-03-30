@@ -26,7 +26,7 @@ type RecordTimelineProps = {
   rows: TimelineRow[];
 };
 
-const HOURS = Array.from({ length: 25 }, (_, index) => index);
+const HOURS = Array.from({ length: 24 }, (_, index) => index);
 
 function formatHourLabel(hour: number): string {
   return `${hour.toString().padStart(2, "0")}:00`;
@@ -37,9 +37,7 @@ export function RecordTimeline({ rows }: RecordTimelineProps) {
     <div className="overflow-x-auto rounded-lg border">
       <div className="min-w-[920px]">
         <div className="grid grid-cols-[9rem_1fr] border-b bg-muted/40">
-          <div className="border-r px-3 py-2 text-xs font-medium text-muted-foreground">
-            種別
-          </div>
+          <div className="border-r px-3 py-2 text-xs font-medium text-muted-foreground"></div>
           <div className="relative h-10">
             {HOURS.map((hour) => {
               const leftPercent = (hour / 24) * 100;
@@ -60,7 +58,10 @@ export function RecordTimeline({ rows }: RecordTimelineProps) {
         </div>
 
         {rows.map((row) => (
-          <div key={row.key} className="grid grid-cols-[9rem_1fr] border-t first:border-t-0">
+          <div
+            key={row.key}
+            className="grid grid-cols-[9rem_1fr] border-t first:border-t-0"
+          >
             <div className="border-r bg-muted/20 px-3 py-3 text-sm font-medium">
               {row.label}
             </div>
@@ -91,7 +92,11 @@ export function RecordTimeline({ rows }: RecordTimelineProps) {
                         aria-label={`${segment.descriptionLabel} ${segment.startLabel}-${segment.endLabel}`}
                       />
                     </TooltipTrigger>
-                    <TooltipContent side="top" sideOffset={6} className="max-w-sm">
+                    <TooltipContent
+                      side="top"
+                      sideOffset={6}
+                      className="max-w-sm"
+                    >
                       <div className="space-y-1 text-xs">
                         <p>{segment.descriptionLabel}</p>
                         <p>

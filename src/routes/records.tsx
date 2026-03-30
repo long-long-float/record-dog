@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import { listRecords } from "@/lib/db";
+import { getFilename } from "@/lib/get-filename";
 import type { TimeRecord } from "@/lib/types";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
@@ -232,6 +233,14 @@ export default function RecordsPage() {
       const endPercent =
         ((overlapEnd - selectedDaySummary.startTime) / DAY_IN_SECONDS) * 100;
 
+      const exePath = getFilename(record.processExecutablePath || "");
+      const windowTitle = record.processWindowTitle;
+
+      const label =
+        (exePath && windowTitle && `${exePath} (${windowTitle})`) ||
+        record.description ||
+        "-";
+
       const segment: TimelineSegment = {
         id: record.id,
         startPercent,
@@ -241,7 +250,7 @@ export default function RecordsPage() {
         durationLabel: formatDuration(overlapEnd - overlapStart),
         recordTypeLabel: record.isAuto ? "自動" : "手動",
         categoryLabel: record.categoryName || "-",
-        descriptionLabel: record.description || "-",
+        descriptionLabel: label,
       };
 
       if (!record.isAuto) {
@@ -249,7 +258,7 @@ export default function RecordsPage() {
         continue;
       }
 
-      const autoRowLabel = formatTimelineRowLabel(record.description || "");
+      const autoRowLabel = formatTimelineRowLabel(label);
       const existing = autoRows.get(autoRowLabel);
 
       if (existing) {
@@ -334,9 +343,6 @@ export default function RecordsPage() {
       <header className="space-y-1">
         <div>
           <h1 className="text-2xl font-semibold">記録一覧</h1>
-          <p className="text-sm text-muted-foreground">
-            1週間ごとの合計作業時間を表示しています。日付を押すと、その日の記録を確認できます。
-          </p>
         </div>
       </header>
 
