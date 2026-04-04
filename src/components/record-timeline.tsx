@@ -3,7 +3,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { DEFAULT_CATEGORY_COLOR, getCategoryColor } from "@/lib/category-color";
+import { getCategoryColor } from "@/lib/category-color";
 
 export type TimelineSegment = {
   id: number;
@@ -88,10 +88,7 @@ export function RecordTimeline({ rows }: RecordTimelineProps) {
                         type="button"
                         className="absolute top-1/2 h-8 min-w-[6px] -translate-y-1/2 rounded ring-offset-background transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         style={{
-                          backgroundColor:
-                            segment.color === null
-                              ? DEFAULT_CATEGORY_COLOR
-                              : getCategoryColor(segment.color),
+                          backgroundColor: getCategoryColor(segment.color),
                           left: `${segment.startPercent}%`,
                           right: `${rightPercent}%`,
                         }}
