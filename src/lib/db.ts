@@ -118,14 +118,17 @@ async function getDb(): Promise<Database> {
         await db.execute("ALTER TABLE category ADD COLUMN color TEXT");
       }
 
+      const defaultCategoryPlaceholders = DEFAULT_CATEGORIES.map(
+        () => "(?, ?)",
+      ).join(", ");
+      const defaultCategoryParams = DEFAULT_CATEGORIES.flatMap((name) => [
+        name,
+        DEFAULT_CATEGORY_COLOR,
+      ]);
+
       await db.execute(
-        "INSERT OR IGNORE INTO category (name, color) VALUES (?, ?), (?, ?)",
-        [
-          DEFAULT_CATEGORIES[0],
-          DEFAULT_CATEGORY_COLOR,
-          DEFAULT_CATEGORIES[1],
-          DEFAULT_CATEGORY_COLOR,
-        ],
+        `INSERT OR IGNORE INTO category (name, color) VALUES ${defaultCategoryPlaceholders}`,
+        defaultCategoryParams,
       );
 
       return db;
