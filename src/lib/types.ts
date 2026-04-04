@@ -6,6 +6,7 @@ export type TimeRecord = {
   isAuto: boolean;
   processConfigId: number | null;
   categoryName: string | null;
+  categoryColor: string | null;
   processExecutablePath: string | null;
   processWindowTitle: string | null;
 };
@@ -38,4 +39,5 @@ export type AppSettings = {
 export type Category = {
   id: number;
   name: string;
+  color: string;
 };

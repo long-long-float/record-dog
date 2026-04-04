@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DEFAULT_CATEGORY_COLOR } from "@/lib/category-color";
 import {
   addCategory,
   deleteCategory,
@@ -52,9 +53,13 @@ export default function OptionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryColor, setNewCategoryColor] = useState(
+    DEFAULT_CATEGORY_COLOR,
+  );
   const [addingCategory, setAddingCategory] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [editingColor, setEditingColor] = useState(DEFAULT_CATEGORY_COLOR);
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
     null,
   );
@@ -192,9 +197,10 @@ export default function OptionsPage() {
       setAddingCategory(true);
       setCategoryError(null);
 
-      const category = await addCategory(newCategoryName);
+      const category = await addCategory(newCategoryName, newCategoryColor);
       setCategories((prev) => [...prev, category]);
       setNewCategoryName("");
+      setNewCategoryColor(DEFAULT_CATEGORY_COLOR);
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "カテゴリの追加に失敗しました。";
@@ -213,7 +219,11 @@ export default function OptionsPage() {
       setSavingCategoryId(editingCategory.id);
       setCategoryError(null);
 
-      const updated = await updateCategory(editingCategory.id, editingName);
+      const updated = await updateCategory(
+        editingCategory.id,
+        editingName,
+        editingColor,
+      );
       setCategories((prev) =>
         prev.map((category) =>
           category.id === updated.id ? updated : category,
@@ -221,6 +231,7 @@ export default function OptionsPage() {
       );
       setEditingCategory(null);
       setEditingName("");
+      setEditingColor(DEFAULT_CATEGORY_COLOR);
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "カテゴリの更新に失敗しました。";
@@ -383,6 +394,16 @@ export default function OptionsPage() {
                 }}
                 placeholder="例: Study"
               />
+              <Input
+                type="color"
+                value={newCategoryColor}
+                onChange={(event) => {
+                  setNewCategoryColor(event.currentTarget.value);
+                  setCategoryError(null);
+                }}
+                aria-label="新しいカテゴリの色"
+                className="w-14 shrink-0 p-1"
+              />
               <Button
                 onClick={() => void handleAddCategory()}
                 disabled={addingCategory}
@@ -406,6 +427,7 @@ export default function OptionsPage() {
                     <TableRow>
                       <TableHead>ID</TableHead>
                       <TableHead>名前</TableHead>
+                      <TableHead>色</TableHead>
                       <TableHead className="w-40">操作</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -414,6 +436,16 @@ export default function OptionsPage() {
                       <TableRow key={category.id}>
                         <TableCell>{category.id}</TableCell>
                         <TableCell>{category.name}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="size-5 rounded border"
+                              style={{ backgroundColor: category.color }}
+                              aria-hidden="true"
+                            />
+                            <span>{category.color}</span>
+                          </div>
+                        </TableCell>
                         <TableCell className="space-x-2">
                           <Button
                             variant="outline"
@@ -421,6 +453,7 @@ export default function OptionsPage() {
                             onClick={() => {
                               setEditingCategory(category);
                               setEditingName(category.name);
+                              setEditingColor(category.color);
                               setCategoryError(null);
                             }}
                             disabled={savingCategoryId === category.id}
@@ -457,6 +490,7 @@ export default function OptionsPage() {
 
           setEditingCategory(null);
           setEditingName("");
+          setEditingColor(DEFAULT_CATEGORY_COLOR);
         }}
       >
         <DialogContent className="sm:max-w-md">
@@ -475,6 +509,19 @@ export default function OptionsPage() {
                 setEditingName(event.currentTarget.value);
                 setCategoryError(null);
               }}
+            />
+            <label htmlFor="edit-category-color" className="text-sm font-medium">
+              カテゴリ色
+            </label>
+            <Input
+              id="edit-category-color"
+              type="color"
+              value={editingColor}
+              onChange={(event) => {
+                setEditingColor(event.currentTarget.value);
+                setCategoryError(null);
+              }}
+              className="w-20 p-1"
             />
           </div>
 

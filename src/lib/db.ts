@@ -1,4 +1,9 @@
 import Database from "@tauri-apps/plugin-sql";
+import {
+  DEFAULT_CATEGORY_COLOR,
+  getCategoryColor,
+  normalizeCategoryColor,
+} from "@/lib/category-color";
 import type {
   Category,
   ProcessConfig,
@@ -17,6 +22,7 @@ type RecordRow = {
   is_auto: number;
   process_config_id: number | null;
   category_name: string | null;
+  category_color: string | null;
   process_executable_path: string | null;
   process_window_title: string | null;
 };
@@ -31,6 +37,11 @@ type ProcessConfigRow = {
 
 type CategoryRow = {
   id: number;
+  name: string;
+  color: string | null;
+};
+
+type TableInfoRow = {
   name: string;
 };
 
@@ -50,8 +61,17 @@ function mapRecord(row: RecordRow): TimeRecord {
     isAuto: row.is_auto !== 0,
     processConfigId: row.process_config_id,
     categoryName: row.category_name,
+    categoryColor: row.category_name ? getCategoryColor(row.category_color) : null,
     processExecutablePath: row.process_executable_path,
     processWindowTitle: row.process_window_title,
+  };
+}
+
+function mapCategory(row: CategoryRow): Category {
+  return {
+    id: row.id,
+    name: row.name,
+    color: getCategoryColor(row.color),
   };
 }
 
@@ -84,13 +104,27 @@ async function getDb(): Promise<Database> {
       await db.execute(`
         CREATE TABLE IF NOT EXISTS category (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL UNIQUE
+          name TEXT NOT NULL UNIQUE,
+          color TEXT
         )
       `);
 
+      const categoryColumns = await db.select<TableInfoRow[]>(
+        "PRAGMA table_info(category)",
+      );
+
+      if (!categoryColumns.some((column) => column.name === "color")) {
+        await db.execute("ALTER TABLE category ADD COLUMN color TEXT");
+      }
+
       await db.execute(
-        "INSERT OR IGNORE INTO category (name) VALUES (?), (?)",
-        [...DEFAULT_CATEGORIES],
+        "INSERT OR IGNORE INTO category (name, color) VALUES (?, ?), (?, ?)",
+        [
+          DEFAULT_CATEGORIES[0],
+          DEFAULT_CATEGORY_COLOR,
+          DEFAULT_CATEGORIES[1],
+          DEFAULT_CATEGORY_COLOR,
+        ],
       );
 
       return db;
@@ -111,6 +145,7 @@ export async function getActiveRecords(): Promise<TimeRecord[]> {
       record.is_auto,
       record.process_config_id,
       category.name AS category_name,
+      category.color AS category_color,
       process_config.executable_path AS process_executable_path,
       process_config.window_title AS process_window_title
     FROM record
@@ -184,7 +219,8 @@ export async function listRecords(): Promise<TimeRecord[]> {
       record.process_config_id,
       process_config.executable_path AS process_executable_path,
       process_config.window_title AS process_window_title,
-      category.name AS category_name
+      category.name AS category_name,
+      category.color AS category_color
     FROM record
     LEFT JOIN process_config ON process_config.id = record.process_config_id
     LEFT JOIN category ON category.id = process_config.category_id
@@ -375,17 +411,18 @@ export async function deleteProcessConfig(
 export async function listCategories(): Promise<Category[]> {
   const db = await getDb();
   const rows = await db.select<CategoryRow[]>(
-    "SELECT id, name FROM category ORDER BY id ASC",
+    "SELECT id, name, color FROM category ORDER BY id ASC",
   );
 
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-  }));
+  return rows.map(mapCategory);
 }
 
-export async function addCategory(name: string): Promise<Category> {
+export async function addCategory(
+  name: string,
+  color: string,
+): Promise<Category> {
   const normalized = name.trim();
+  const normalizedColor = normalizeCategoryColor(color);
 
   if (!normalized) {
     throw new Error("カテゴリ名を入力してください。");
@@ -393,7 +430,7 @@ export async function addCategory(name: string): Promise<Category> {
 
   const db = await getDb();
   const existing = await db.select<CategoryRow[]>(
-    "SELECT id, name FROM category WHERE name = ? ORDER BY id ASC LIMIT 1",
+    "SELECT id, name, color FROM category WHERE name = ? ORDER BY id ASC LIMIT 1",
     [normalized],
   );
 
@@ -401,10 +438,13 @@ export async function addCategory(name: string): Promise<Category> {
     throw new Error("同じ名前のカテゴリは既に存在します。");
   }
 
-  await db.execute("INSERT INTO category (name) VALUES (?)", [normalized]);
+  await db.execute("INSERT INTO category (name, color) VALUES (?, ?)", [
+    normalized,
+    normalizedColor,
+  ]);
 
   const inserted = await db.select<CategoryRow[]>(
-    "SELECT id, name FROM category WHERE name = ? ORDER BY id DESC LIMIT 1",
+    "SELECT id, name, color FROM category WHERE name = ? ORDER BY id DESC LIMIT 1",
     [normalized],
   );
 
@@ -412,17 +452,16 @@ export async function addCategory(name: string): Promise<Category> {
     throw new Error("カテゴリの追加に失敗しました。");
   }
 
-  return {
-    id: inserted[0].id,
-    name: inserted[0].name,
-  };
+  return mapCategory(inserted[0]);
 }
 
 export async function updateCategory(
   categoryId: number,
   name: string,
+  color: string,
 ): Promise<Category> {
   const normalized = name.trim();
+  const normalizedColor = normalizeCategoryColor(color);
 
   if (!normalized) {
     throw new Error("カテゴリ名を入力してください。");
@@ -430,7 +469,7 @@ export async function updateCategory(
 
   const db = await getDb();
   const existing = await db.select<CategoryRow[]>(
-    "SELECT id, name FROM category WHERE name = ? AND id <> ? ORDER BY id ASC LIMIT 1",
+    "SELECT id, name, color FROM category WHERE name = ? AND id <> ? ORDER BY id ASC LIMIT 1",
     [normalized, categoryId],
   );
 
@@ -438,14 +477,16 @@ export async function updateCategory(
     throw new Error("同じ名前のカテゴリは既に存在します。");
   }
 
-  await db.execute("UPDATE category SET name = ? WHERE id = ?", [
+  await db.execute("UPDATE category SET name = ?, color = ? WHERE id = ?", [
     normalized,
+    normalizedColor,
     categoryId,
   ]);
 
   return {
     id: categoryId,
     name: normalized,
+    color: normalizedColor,
   };
 }
 
