@@ -61,7 +61,8 @@ function mapRecord(row: RecordRow): TimeRecord {
     isAuto: row.is_auto !== 0,
     processConfigId: row.process_config_id,
     categoryName: row.category_name,
-    categoryColor: row.category_name ? getCategoryColor(row.category_color) : null,
+    categoryColor:
+      row.category_name === null ? null : getCategoryColor(row.category_color),
     processExecutablePath: row.process_executable_path,
     processWindowTitle: row.process_window_title,
   };
