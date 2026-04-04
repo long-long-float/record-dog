@@ -158,6 +158,12 @@ export default function Recorder() {
         },
       });
 
+      if (cancelled) {
+        trayRef.current.close();
+        trayRef.current = null;
+        return;
+      }
+
       unlisten = await appWindow.onCloseRequested(async (event) => {
         event.preventDefault();
 
@@ -168,12 +174,12 @@ export default function Recorder() {
     void init();
 
     return () => {
+      cancelled = true;
+
       unlisten?.();
 
       trayRef.current?.close();
       trayRef.current = null;
-
-      cancelled = true;
     };
   }, []);
 
