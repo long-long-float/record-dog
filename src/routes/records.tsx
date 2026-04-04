@@ -253,6 +253,7 @@ export default function RecordsPage() {
         id: record.id,
         startPercent,
         endPercent,
+        color: record.categoryColor,
         startLabel: formatTimestamp(overlapStart),
         endLabel: record.endTime ? formatTimestamp(overlapEnd) : "進行中",
         durationLabel: formatDuration(overlapEnd - overlapStart),
