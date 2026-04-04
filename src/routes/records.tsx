@@ -13,8 +13,15 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  createActiveRangeForDay,
+  DEFAULT_ACTIVE_END_HOUR,
+  DEFAULT_ACTIVE_START_HOUR,
+  formatActiveHourLabel,
+} from "@/lib/active-hours";
 import { listRecords } from "@/lib/db";
 import { getFilename } from "@/lib/get-filename";
+import { loadSettings } from "@/lib/settings";
 import { getTotalCoveredSeconds, type TimeRange } from "@/lib/time-ranges";
 import type { TimeRecord } from "@/lib/types";
 
@@ -116,6 +123,10 @@ function formatTimelineRowLabel(label: string): string {
 export default function RecordsPage() {
   const today = useMemo(() => startOfDay(new Date()), []);
   const [records, setRecords] = useState<TimeRecord[]>([]);
+  const [activeStartHour, setActiveStartHour] = useState(
+    DEFAULT_ACTIVE_START_HOUR,
+  );
+  const [activeEndHour, setActiveEndHour] = useState(DEFAULT_ACTIVE_END_HOUR);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(today);
@@ -132,13 +143,18 @@ export default function RecordsPage() {
         setLoading(true);
         setError(null);
 
-        const rows = await listRecords();
+        const [rows, settings] = await Promise.all([
+          listRecords(),
+          loadSettings(),
+        ]);
 
         if (!mounted) {
           return;
         }
 
         setRecords(rows);
+        setActiveStartHour(settings.activeStartHour);
+        setActiveEndHour(settings.activeEndHour);
       } catch (e) {
         if (!mounted) {
           return;
@@ -234,25 +250,32 @@ export default function RecordsPage() {
 
   const selectedDayTimelineRows = useMemo<TimelineRow[]>(() => {
     const now = Math.floor(Date.now() / 1000);
+    const timelineRange = createActiveRangeForDay(
+      selectedDaySummary.startTime,
+      activeStartHour,
+      activeEndHour,
+    );
+    const timelineDuration = timelineRange.endTime - timelineRange.startTime;
     const autoRows = new Map<string, TimelineSegment[]>();
     const manualSegments: TimelineSegment[] = [];
 
+    if (timelineDuration <= 0) {
+      return [];
+    }
+
     for (const record of selectedDayRecords) {
       const recordEnd = record.endTime ?? now;
-      const overlapStart = Math.max(
-        record.startTime,
-        selectedDaySummary.startTime,
-      );
-      const overlapEnd = Math.min(recordEnd, selectedDaySummary.endTime);
+      const overlapStart = Math.max(record.startTime, timelineRange.startTime);
+      const overlapEnd = Math.min(recordEnd, timelineRange.endTime);
 
       if (overlapEnd <= overlapStart) {
         continue;
       }
 
       const startPercent =
-        ((overlapStart - selectedDaySummary.startTime) / DAY_IN_SECONDS) * 100;
+        ((overlapStart - timelineRange.startTime) / timelineDuration) * 100;
       const endPercent =
-        ((overlapEnd - selectedDaySummary.startTime) / DAY_IN_SECONDS) * 100;
+        ((overlapEnd - timelineRange.startTime) / timelineDuration) * 100;
 
       const exePath = getFilename(record.processExecutablePath || "");
       const windowTitle = record.processWindowTitle;
@@ -312,8 +335,9 @@ export default function RecordsPage() {
 
     return rows;
   }, [
+    activeEndHour,
+    activeStartHour,
     selectedDayRecords,
-    selectedDaySummary.endTime,
     selectedDaySummary.startTime,
   ]);
 
@@ -457,12 +481,20 @@ export default function RecordsPage() {
 
             <section className="space-y-2">
               <h3 className="text-sm font-medium">1日のタイムライン</h3>
+              <p className="text-xs text-muted-foreground">
+                表示時間帯: {formatActiveHourLabel(activeStartHour)} -{" "}
+                {formatActiveHourLabel(activeEndHour)}
+              </p>
               {selectedDayTimelineRows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   この日のタイムラインに表示する記録はありません。
                 </p>
               ) : (
-                <RecordTimeline rows={selectedDayTimelineRows} />
+                <RecordTimeline
+                  rows={selectedDayTimelineRows}
+                  startHour={activeStartHour}
+                  endHour={activeEndHour}
+                />
               )}
             </section>
 
