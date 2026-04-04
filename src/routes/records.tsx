@@ -6,6 +6,13 @@ import {
 } from "@/components/record-timeline";
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { listRecords } from "@/lib/db";
 import { getFilename } from "@/lib/get-filename";
 import type { TimeRecord } from "@/lib/types";
@@ -110,6 +117,7 @@ export default function RecordsPage() {
   const [visibleMonth, setVisibleMonth] = useState(
     new Date(today.getFullYear(), today.getMonth(), 1),
   );
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -354,59 +362,73 @@ export default function RecordsPage() {
       {!loading && !error && (
         <div className="flex gap-6">
           <div className="space-y-3">
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={moveToToday}>
-                今日
-              </Button>
-            </div>
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline">
+                  {formatDayLabel(selectedDaySummary.date)}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-4">
+                <PopoverHeader>
+                  <PopoverTitle>日時指定</PopoverTitle>
+                </PopoverHeader>
 
-            <div className="w-fit rounded-lg border">
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={(date) => {
-                  if (!date) {
-                    return;
-                  }
+                <div className="flex justify-end">
+                  <Button variant="outline" size="sm" onClick={moveToToday}>
+                    今日
+                  </Button>
+                </div>
 
-                  setSelectedDate(startOfDay(date));
-                }}
-                month={visibleMonth}
-                onMonthChange={(date) => {
-                  setVisibleMonth(
-                    new Date(date.getFullYear(), date.getMonth(), 1),
-                  );
-                }}
-                captionLayout="dropdown"
-                className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
-                formatters={{
-                  formatMonthDropdown: (date) =>
-                    date.toLocaleString("ja-JP", { month: "long" }),
-                }}
-                components={{
-                  DayButton: ({ children, day, modifiers, ...props }) => {
-                    const summary = daySummaryMap.get(getDateKey(day.date));
+                <div className="w-fit rounded-lg border">
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={(date) => {
+                      if (!date) {
+                        return;
+                      }
 
-                    return (
-                      <CalendarDayButton
-                        day={day}
-                        modifiers={modifiers}
-                        {...props}
-                      >
-                        {children}
-                        {!modifiers.outside && (
-                          <span>
-                            {summary?.totalSeconds
-                              ? formatDuration(summary.totalSeconds)
-                              : "-"}
-                          </span>
-                        )}
-                      </CalendarDayButton>
-                    );
-                  },
-                }}
-              />
-            </div>
+                      setSelectedDate(startOfDay(date));
+                      setCalendarOpen(false);
+                    }}
+                    month={visibleMonth}
+                    onMonthChange={(date) => {
+                      setVisibleMonth(
+                        new Date(date.getFullYear(), date.getMonth(), 1),
+                      );
+                    }}
+                    captionLayout="dropdown"
+                    className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
+                    formatters={{
+                      formatMonthDropdown: (date) =>
+                        date.toLocaleString("ja-JP", { month: "long" }),
+                    }}
+                    components={{
+                      DayButton: ({ children, day, modifiers, ...props }) => {
+                        const summary = daySummaryMap.get(getDateKey(day.date));
+
+                        return (
+                          <CalendarDayButton
+                            day={day}
+                            modifiers={modifiers}
+                            {...props}
+                          >
+                            {children}
+                            {!modifiers.outside && (
+                              <span>
+                                {summary?.totalSeconds
+                                  ? formatDuration(summary.totalSeconds)
+                                  : "-"}
+                              </span>
+                            )}
+                          </CalendarDayButton>
+                        );
+                      },
+                    }}
+                  />
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
 
           <section className="space-y-4">
