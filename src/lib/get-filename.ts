@@ -1,7 +1,8 @@
 export function getFilename(path: string): string | null {
   const parts = path.split(/[/\\]/);
-  if (parts.length === 0) {
+  const last = parts.pop();
+  if (!last) {
     return null;
   }
-  return parts[parts.length - 1];
+  return last;
 }

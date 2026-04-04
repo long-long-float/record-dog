@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx scripts/generate-licenses.ts && vite",
     "build": "tsx scripts/generate-licenses.ts && tsc && vite build",
+    "test": "vitest",
     "preview": "vite preview",
     "tauri": "tauri"
   },
@@ -41,6 +42,7 @@
     "@vitejs/plugin-react": "^4.6.0",
     "tsx": "^4.21.0",
     "typescript": "~5.8.3",
-    "vite": "^7.0.4"
+    "vite": "^7.0.4",
+    "vitest": "^4.1.2"
   }
 }
