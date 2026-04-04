@@ -110,7 +110,9 @@ export async function getActiveRecords(): Promise<TimeRecord[]> {
       record.description,
       record.is_auto,
       record.process_config_id,
-      category.name AS category_name
+      category.name AS category_name,
+      process_config.executable_path AS process_executable_path,
+      process_config.window_title AS process_window_title
     FROM record
     LEFT JOIN process_config ON process_config.id = record.process_config_id
     LEFT JOIN category ON category.id = process_config.category_id
