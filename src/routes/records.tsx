@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/popover";
 import { listRecords } from "@/lib/db";
 import { getFilename } from "@/lib/get-filename";
+import { getTotalCoveredSeconds, type TimeRange } from "@/lib/time-ranges";
 import type { TimeRecord } from "@/lib/types";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
@@ -33,6 +34,10 @@ type CategorySummary = {
   categoryName: string;
   totalSeconds: number;
   recordCount: number;
+};
+
+type DaySummaryWithRanges = DaySummary & {
+  ranges: TimeRange[];
 };
 
 function startOfDay(date: Date): Date {
@@ -157,7 +162,7 @@ export default function RecordsPage() {
   }, []);
 
   const daySummaryMap = useMemo(() => {
-    const map = new Map<string, DaySummary>();
+    const map = new Map<string, DaySummaryWithRanges>();
     const now = Math.floor(Date.now() / 1000);
 
     for (const record of records) {
@@ -172,24 +177,24 @@ export default function RecordsPage() {
 
       while (cursor.getTime() <= lastDate.getTime()) {
         const summary = createEmptyDaySummary(cursor);
-        const overlap = getRecordOverlapSeconds(
-          record,
-          summary.startTime,
-          summary.endTime,
-        );
+        const overlapStart = Math.max(record.startTime, summary.startTime);
+        const overlapEnd = Math.min(recordEnd, summary.endTime);
+        const overlap = Math.max(0, overlapEnd - overlapStart);
 
         if (overlap > 0) {
           const key = getDateKey(cursor);
           const existing = map.get(key);
+          const range = { startTime: overlapStart, endTime: overlapEnd };
 
           if (existing) {
-            existing.totalSeconds += overlap;
             existing.recordCount += 1;
+            existing.ranges.push(range);
           } else {
             map.set(key, {
               ...summary,
-              totalSeconds: overlap,
+              totalSeconds: 0,
               recordCount: 1,
+              ranges: [range],
             });
           }
         }
@@ -198,7 +203,15 @@ export default function RecordsPage() {
       }
     }
 
-    return map;
+    return new Map<string, DaySummary>(
+      [...map.entries()].map(([key, { ranges, ...summary }]) => [
+        key,
+        {
+          ...summary,
+          totalSeconds: getTotalCoveredSeconds(ranges),
+        },
+      ]),
+    );
   }, [records]);
 
   const selectedDaySummary = useMemo<DaySummary>(() => {
