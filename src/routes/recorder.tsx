@@ -98,6 +98,10 @@ export default function Recorder() {
     const init = async () => {
       const appWindow = getCurrentWindow();
 
+      if (trayRef.current) {
+        return;
+      }
+
       trayRef.current = await TrayIcon.new({
         icon: (await defaultWindowIcon()) || undefined,
         menu: await Menu.new({
@@ -154,6 +158,12 @@ export default function Recorder() {
         },
       });
 
+      if (cancelled) {
+        trayRef.current.close();
+        trayRef.current = null;
+        return;
+      }
+
       unlisten = await appWindow.onCloseRequested(async (event) => {
         event.preventDefault();
 
@@ -164,8 +174,12 @@ export default function Recorder() {
     void init();
 
     return () => {
-      unlisten?.();
       cancelled = true;
+
+      unlisten?.();
+
+      trayRef.current?.close();
+      trayRef.current = null;
     };
   }, []);
 

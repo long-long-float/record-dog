@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  RecordTimeline,
+  type TimelineRow,
+  type TimelineSegment,
+} from "@/components/record-timeline";
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { listRecords } from "@/lib/db";
+import { getFilename } from "@/lib/get-filename";
 import type { TimeRecord } from "@/lib/types";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
@@ -90,6 +103,11 @@ function getDateKey(date: Date): string {
     .padStart(2, "0")}-${date.getDate().toString().padStart(2, "0")}`;
 }
 
+function formatTimelineRowLabel(label: string): string {
+  const normalized = label.trim();
+  return normalized.length > 0 ? normalized : "自動記録";
+}
+
 export default function RecordsPage() {
   const today = useMemo(() => startOfDay(new Date()), []);
   const [records, setRecords] = useState<TimeRecord[]>([]);
@@ -99,6 +117,7 @@ export default function RecordsPage() {
   const [visibleMonth, setVisibleMonth] = useState(
     new Date(today.getFullYear(), today.getMonth(), 1),
   );
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -200,6 +219,90 @@ export default function RecordsPage() {
     );
   }, [records, selectedDaySummary]);
 
+  const selectedDayTimelineRows = useMemo<TimelineRow[]>(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const autoRows = new Map<string, TimelineSegment[]>();
+    const manualSegments: TimelineSegment[] = [];
+
+    for (const record of selectedDayRecords) {
+      const recordEnd = record.endTime ?? now;
+      const overlapStart = Math.max(
+        record.startTime,
+        selectedDaySummary.startTime,
+      );
+      const overlapEnd = Math.min(recordEnd, selectedDaySummary.endTime);
+
+      if (overlapEnd <= overlapStart) {
+        continue;
+      }
+
+      const startPercent =
+        ((overlapStart - selectedDaySummary.startTime) / DAY_IN_SECONDS) * 100;
+      const endPercent =
+        ((overlapEnd - selectedDaySummary.startTime) / DAY_IN_SECONDS) * 100;
+
+      const exePath = getFilename(record.processExecutablePath || "");
+      const windowTitle = record.processWindowTitle;
+
+      const label =
+        (exePath && windowTitle && `${exePath} (${windowTitle})`) ||
+        record.description ||
+        "-";
+
+      const segment: TimelineSegment = {
+        id: record.id,
+        startPercent,
+        endPercent,
+        startLabel: formatTimestamp(overlapStart),
+        endLabel: record.endTime ? formatTimestamp(overlapEnd) : "進行中",
+        durationLabel: formatDuration(overlapEnd - overlapStart),
+        recordTypeLabel: record.isAuto ? "自動" : "手動",
+        categoryLabel: record.categoryName || "-",
+        descriptionLabel: label,
+      };
+
+      if (!record.isAuto) {
+        manualSegments.push(segment);
+        continue;
+      }
+
+      const autoRowLabel = formatTimelineRowLabel(label);
+      const existing = autoRows.get(autoRowLabel);
+
+      if (existing) {
+        existing.push(segment);
+      } else {
+        autoRows.set(autoRowLabel, [segment]);
+      }
+    }
+
+    const rows: TimelineRow[] = [...autoRows.entries()]
+      .sort(([left], [right]) => left.localeCompare(right, "ja"))
+      .map(([label, segments]) => ({
+        key: `auto-${label}`,
+        label,
+        segments: [...segments].sort(
+          (left, right) => left.startPercent - right.startPercent,
+        ),
+      }));
+
+    if (manualSegments.length > 0) {
+      rows.push({
+        key: "manual",
+        label: "手動",
+        segments: [...manualSegments].sort(
+          (left, right) => left.startPercent - right.startPercent,
+        ),
+      });
+    }
+
+    return rows;
+  }, [
+    selectedDayRecords,
+    selectedDaySummary.endTime,
+    selectedDaySummary.startTime,
+  ]);
+
   const selectedDayCategorySummaries = useMemo<CategorySummary[]>(() => {
     const map = new Map<string, CategorySummary>();
 
@@ -248,9 +351,6 @@ export default function RecordsPage() {
       <header className="space-y-1">
         <div>
           <h1 className="text-2xl font-semibold">記録一覧</h1>
-          <p className="text-sm text-muted-foreground">
-            1週間ごとの合計作業時間を表示しています。日付を押すと、その日の記録を確認できます。
-          </p>
         </div>
       </header>
 
@@ -262,59 +362,73 @@ export default function RecordsPage() {
       {!loading && !error && (
         <div className="flex gap-6">
           <div className="space-y-3">
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={moveToToday}>
-                今日
-              </Button>
-            </div>
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline">
+                  {formatDayLabel(selectedDaySummary.date)}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-4">
+                <PopoverHeader>
+                  <PopoverTitle>日時指定</PopoverTitle>
+                </PopoverHeader>
 
-            <div className="w-fit rounded-lg border">
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={(date) => {
-                  if (!date) {
-                    return;
-                  }
+                <div className="flex justify-end">
+                  <Button variant="outline" size="sm" onClick={moveToToday}>
+                    今日
+                  </Button>
+                </div>
 
-                  setSelectedDate(startOfDay(date));
-                }}
-                month={visibleMonth}
-                onMonthChange={(date) => {
-                  setVisibleMonth(
-                    new Date(date.getFullYear(), date.getMonth(), 1),
-                  );
-                }}
-                captionLayout="dropdown"
-                className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
-                formatters={{
-                  formatMonthDropdown: (date) =>
-                    date.toLocaleString("ja-JP", { month: "long" }),
-                }}
-                components={{
-                  DayButton: ({ children, day, modifiers, ...props }) => {
-                    const summary = daySummaryMap.get(getDateKey(day.date));
+                <div className="w-fit rounded-lg border">
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={(date) => {
+                      if (!date) {
+                        return;
+                      }
 
-                    return (
-                      <CalendarDayButton
-                        day={day}
-                        modifiers={modifiers}
-                        {...props}
-                      >
-                        {children}
-                        {!modifiers.outside && (
-                          <span>
-                            {summary?.totalSeconds
-                              ? formatDuration(summary.totalSeconds)
-                              : "-"}
-                          </span>
-                        )}
-                      </CalendarDayButton>
-                    );
-                  },
-                }}
-              />
-            </div>
+                      setSelectedDate(startOfDay(date));
+                      setCalendarOpen(false);
+                    }}
+                    month={visibleMonth}
+                    onMonthChange={(date) => {
+                      setVisibleMonth(
+                        new Date(date.getFullYear(), date.getMonth(), 1),
+                      );
+                    }}
+                    captionLayout="dropdown"
+                    className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
+                    formatters={{
+                      formatMonthDropdown: (date) =>
+                        date.toLocaleString("ja-JP", { month: "long" }),
+                    }}
+                    components={{
+                      DayButton: ({ children, day, modifiers, ...props }) => {
+                        const summary = daySummaryMap.get(getDateKey(day.date));
+
+                        return (
+                          <CalendarDayButton
+                            day={day}
+                            modifiers={modifiers}
+                            {...props}
+                          >
+                            {children}
+                            {!modifiers.outside && (
+                              <span>
+                                {summary?.totalSeconds
+                                  ? formatDuration(summary.totalSeconds)
+                                  : "-"}
+                              </span>
+                            )}
+                          </CalendarDayButton>
+                        );
+                      },
+                    }}
+                  />
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
 
           <section className="space-y-4">
@@ -326,6 +440,17 @@ export default function RecordsPage() {
                 合計作業時間: {formatDuration(selectedDaySummary.totalSeconds)}
               </p>
             </header>
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-medium">1日のタイムライン</h3>
+              {selectedDayTimelineRows.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  この日のタイムラインに表示する記録はありません。
+                </p>
+              ) : (
+                <RecordTimeline rows={selectedDayTimelineRows} />
+              )}
+            </section>
 
             {selectedDayCategorySummaries.length > 0 && (
               <section className="space-y-2">
