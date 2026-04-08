@@ -237,16 +237,31 @@ export default function RecordsPage() {
     );
   }, [daySummaryMap, selectedDate]);
 
+  const selectedDayActiveRange = useMemo(
+    () =>
+      createActiveRangeForDay(
+        selectedDaySummary.startTime,
+        activeStartHour,
+        activeEndHour,
+      ),
+    [activeEndHour, activeStartHour, selectedDaySummary.startTime],
+  );
+
+  const selectedDayFilterEnd = Math.max(
+    selectedDaySummary.endTime,
+    selectedDayActiveRange.endTime,
+  );
+
   const selectedDayRecords = useMemo(() => {
     return records.filter(
       (record) =>
         getRecordOverlapSeconds(
           record,
           selectedDaySummary.startTime,
-          selectedDaySummary.endTime,
+          selectedDayFilterEnd,
         ) > 0,
     );
-  }, [records, selectedDaySummary]);
+  }, [records, selectedDaySummary.startTime, selectedDayFilterEnd]);
 
   const selectedDayTimelineRows = useMemo<TimelineRow[]>(() => {
     const now = Math.floor(Date.now() / 1000);
@@ -349,7 +364,7 @@ export default function RecordsPage() {
       const overlapSeconds = getRecordOverlapSeconds(
         record,
         selectedDaySummary.startTime,
-        selectedDaySummary.endTime,
+        selectedDayFilterEnd,
       );
 
       if (overlapSeconds <= 0) {
@@ -373,11 +388,7 @@ export default function RecordsPage() {
     return [...map.values()].sort((left, right) =>
       left.categoryName.localeCompare(right.categoryName, "ja"),
     );
-  }, [
-    selectedDayRecords,
-    selectedDaySummary.endTime,
-    selectedDaySummary.startTime,
-  ]);
+  }, [selectedDayRecords, selectedDaySummary.startTime, selectedDayFilterEnd]);
 
   const moveToToday = () => {
     setSelectedDate(today);
@@ -493,7 +504,11 @@ export default function RecordsPage() {
                 <RecordTimeline
                   rows={selectedDayTimelineRows}
                   startHour={activeStartHour}
-                  endHour={activeEndHour}
+                  endHour={
+                    activeStartHour > activeEndHour
+                      ? activeEndHour + 24
+                      : activeEndHour
+                  }
                 />
               )}
             </section>

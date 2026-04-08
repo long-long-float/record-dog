@@ -21,7 +21,7 @@ export function isValidActiveHours(
     Number.isInteger(activeEndHour) &&
     activeStartHour >= MIN_ACTIVE_HOUR &&
     activeEndHour <= MAX_ACTIVE_HOUR &&
-    activeStartHour < activeEndHour
+    activeStartHour !== activeEndHour
   );
 }
 
@@ -46,7 +46,8 @@ export function normalizeActiveHours(
 }
 
 export function formatActiveHourLabel(hour: number): string {
-  return `${hour.toString().padStart(2, "0")}:00`;
+  const normalized = hour > 24 ? hour % 24 : hour;
+  return `${normalized.toString().padStart(2, "0")}:00`;
 }
 
 export function createActiveRangeForDay(
@@ -55,9 +56,13 @@ export function createActiveRangeForDay(
   activeEndHour: number,
 ): { startTime: number; endTime: number } {
   const normalized = normalizeActiveHours(activeStartHour, activeEndHour);
+  const effectiveEndHour =
+    normalized.activeStartHour > normalized.activeEndHour
+      ? 24 + normalized.activeEndHour
+      : normalized.activeEndHour;
 
   return {
     startTime: dayStartTime + normalized.activeStartHour * 60 * 60,
-    endTime: dayStartTime + normalized.activeEndHour * 60 * 60,
+    endTime: dayStartTime + effectiveEndHour * 60 * 60,
   };
 }

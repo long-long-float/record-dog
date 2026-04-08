@@ -164,7 +164,7 @@ export default function OptionsPage() {
 
   const handleSaveActiveHours = async () => {
     if (!isValidActiveHours(activeStartHour, activeEndHour)) {
-      setActiveHoursError("開始時刻は終了時刻より前に設定してください。");
+      setActiveHoursError("開始時刻と終了時刻は異なる値を設定してください。");
       return;
     }
 
