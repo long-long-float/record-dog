@@ -164,7 +164,9 @@ export default function OptionsPage() {
 
   const handleSaveActiveHours = async () => {
     if (!isValidActiveHours(activeStartHour, activeEndHour)) {
-      setActiveHoursError("Please set different values for start and end hour.");
+      setActiveHoursError(
+        "Please set different values for start and end hour.",
+      );
       return;
     }
 
@@ -174,7 +176,9 @@ export default function OptionsPage() {
       await setActiveHours(activeStartHour, activeEndHour);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "Failed to update timeline display hours.";
+        e instanceof Error
+          ? e.message
+          : "Failed to update timeline display hours.";
       setActiveHoursError(message);
     } finally {
       setSavingActiveHours(false);
@@ -367,9 +371,7 @@ export default function OptionsPage() {
         </div>
       </header>
 
-      {loading && (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      )}
+      {loading && <p className="text-sm text-muted-foreground">Loading...</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {!loading && (
@@ -392,7 +394,8 @@ export default function OptionsPage() {
             </label>
 
             <p className="text-xs text-muted-foreground">
-              When enabled, this also turns on app auto-start and automatic tracking.
+              When enabled, this also turns on app auto-start and automatic
+              tracking.
             </p>
 
             <label
@@ -415,7 +418,8 @@ export default function OptionsPage() {
               <div>
                 <p className="text-sm font-medium">Timeline Display Hours</p>
                 <p className="text-xs text-muted-foreground">
-                  Set the start and end hours shown in the timeline on the Records page.
+                  Set the start and end hours shown in the timeline on the
+                  Records page.
                 </p>
               </div>
 

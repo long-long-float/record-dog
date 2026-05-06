@@ -331,7 +331,8 @@ export default function ProcessConfigsPage() {
               <DialogHeader>
                 <DialogTitle>Add Process</DialogTitle>
                 <DialogDescription>
-                  Search by process name or window title, then select an item to add.
+                  Search by process name or window title, then select an item to
+                  add.
                 </DialogDescription>
               </DialogHeader>
 
@@ -445,7 +446,8 @@ export default function ProcessConfigsPage() {
                     }}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Matches processes whose window title contains this text. If empty, only the executable path is used.
+                    Matches processes whose window title contains this text. If
+                    empty, only the executable path is used.
                   </p>
                 </div>
 
@@ -502,16 +504,12 @@ export default function ProcessConfigsPage() {
         </div>
       </header>
 
-      {loading && (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      )}
+      {loading && <p className="text-sm text-muted-foreground">Loading...</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {actionError && <p className="text-sm text-destructive">{actionError}</p>}
 
       {!loading && !error && configs.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No process configs yet.
-        </p>
+        <p className="text-sm text-muted-foreground">No process configs yet.</p>
       )}
 
       {!loading && !error && configs.length > 0 && (

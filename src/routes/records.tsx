@@ -403,9 +403,7 @@ export default function RecordsPage() {
         </div>
       </header>
 
-      {loading && (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      )}
+      {loading && <p className="text-sm text-muted-foreground">Loading...</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {!loading && !error && (
@@ -486,7 +484,8 @@ export default function RecordsPage() {
                 {formatDayLabel(selectedDaySummary.date)} Records
               </h2>
               <p className="text-sm text-muted-foreground">
-                Total work time: {formatDuration(selectedDaySummary.totalSeconds)}
+                Total work time:{" "}
+                {formatDuration(selectedDaySummary.totalSeconds)}
               </p>
             </header>
 

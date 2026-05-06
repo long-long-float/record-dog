@@ -76,9 +76,7 @@ export default function App() {
 
   return (
     <section className="space-y-6">
-      {loading && (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      )}
+      {loading && <p className="text-sm text-muted-foreground">Loading...</p>}
 
       {!loading && (
         <>
