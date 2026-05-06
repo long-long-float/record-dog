@@ -34,6 +34,8 @@ export type ProcessConfigListItem = {
 export type AppSettings = {
   autoStartEnabled: boolean;
   autoTrackEnabled: boolean;
+  activeStartHour: number;
+  activeEndHour: number;
 };
 
 export type Category = {

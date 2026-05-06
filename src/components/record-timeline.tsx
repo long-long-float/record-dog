@@ -3,6 +3,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { formatActiveHourLabel } from "@/lib/active-hours";
 import { getCategoryColor } from "@/lib/category-color";
 
 export type TimelineSegment = {
@@ -26,23 +27,34 @@ export type TimelineRow = {
 
 type RecordTimelineProps = {
   rows: TimelineRow[];
+  startHour: number;
+  endHour: number;
 };
 
-const HOURS = Array.from({ length: 24 }, (_, index) => index);
-
-function formatHourLabel(hour: number): string {
-  return `${hour.toString().padStart(2, "0")}:00`;
+function getHourMarkers(startHour: number, endHour: number): number[] {
+  return Array.from(
+    // Don't include end hour as a marker since it's the end boundary
+    { length: Math.max(0, endHour - startHour) },
+    (_, index) => startHour + index,
+  );
 }
 
-export function RecordTimeline({ rows }: RecordTimelineProps) {
+export function RecordTimeline({
+  rows,
+  startHour,
+  endHour,
+}: RecordTimelineProps) {
+  const hourMarkers = getHourMarkers(startHour, endHour);
+  const totalHours = endHour - startHour;
+
   return (
     <div className="overflow-x-auto rounded-lg border">
       <div className="min-w-[920px]">
         <div className="grid grid-cols-[9rem_1fr] border-b bg-muted/40">
           <div className="border-r px-3 py-2 text-xs font-medium text-muted-foreground"></div>
           <div className="relative h-10">
-            {HOURS.map((hour) => {
-              const leftPercent = (hour / 24) * 100;
+            {hourMarkers.map((hour) => {
+              const leftPercent = ((hour - startHour) / totalHours) * 100;
               return (
                 <div
                   key={hour}
@@ -51,7 +63,7 @@ export function RecordTimeline({ rows }: RecordTimelineProps) {
                 >
                   <div className="h-full border-l border-border/70" />
                   <span className="absolute left-1 top-1 text-[10px] text-muted-foreground">
-                    {formatHourLabel(hour)}
+                    {formatActiveHourLabel(hour)}
                   </span>
                 </div>
               );
@@ -68,8 +80,8 @@ export function RecordTimeline({ rows }: RecordTimelineProps) {
               {row.label}
             </div>
             <div className="relative h-14">
-              {HOURS.map((hour) => {
-                const leftPercent = (hour / 24) * 100;
+              {hourMarkers.map((hour) => {
+                const leftPercent = ((hour - startHour) / totalHours) * 100;
                 return (
                   <div
                     key={`${row.key}-${hour}`}

@@ -22,6 +22,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -29,6 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatActiveHourLabel, isValidActiveHours } from "@/lib/active-hours";
 import { DEFAULT_CATEGORY_COLOR } from "@/lib/category-color";
 import {
   addCategory,
@@ -38,19 +46,25 @@ import {
 } from "@/lib/db";
 import {
   loadSettings,
+  setActiveHours,
   setAutoStartEnabled,
   setAutoTrackEnabled,
 } from "@/lib/settings";
 import type { Category } from "@/lib/types";
 
 const LICENSE_LOAD_ERROR_MESSAGE = "ライセンス情報の読み込みに失敗しました。";
+const ACTIVE_HOUR_OPTIONS = Array.from({ length: 25 }, (_, index) => index);
 
 export default function OptionsPage() {
   const [autoStartEnabled, setAutoStart] = useState(false);
   const [autoTrackEnabled, setAutoTrack] = useState(false);
+  const [activeStartHour, setActiveStartHour] = useState(0);
+  const [activeEndHour, setActiveEndHour] = useState(24);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeHoursError, setActiveHoursError] = useState<string | null>(null);
+  const [savingActiveHours, setSavingActiveHours] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryColor, setNewCategoryColor] = useState(
@@ -89,6 +103,8 @@ export default function OptionsPage() {
 
         setAutoStart(autoStartCurrent || settings.autoStartEnabled);
         setAutoTrack(settings.autoTrackEnabled);
+        setActiveStartHour(settings.activeStartHour);
+        setActiveEndHour(settings.activeEndHour);
         setCategories(categoryRows);
       } catch (e) {
         if (!mounted) {
@@ -143,6 +159,25 @@ export default function OptionsPage() {
       const message =
         e instanceof Error ? e.message : "Failed to update auto tracking.";
       setError(message);
+    }
+  };
+
+  const handleSaveActiveHours = async () => {
+    if (!isValidActiveHours(activeStartHour, activeEndHour)) {
+      setActiveHoursError("開始時刻と終了時刻は異なる値を設定してください。");
+      return;
+    }
+
+    try {
+      setSavingActiveHours(true);
+      setActiveHoursError(null);
+      await setActiveHours(activeStartHour, activeEndHour);
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "表示時間帯の更新に失敗しました。";
+      setActiveHoursError(message);
+    } finally {
+      setSavingActiveHours(false);
     }
   };
 
@@ -375,6 +410,89 @@ export default function OptionsPage() {
                 }}
               />
             </label>
+
+            <div className="space-y-3 border-t pt-4">
+              <div>
+                <p className="text-sm font-medium">タイムライン表示時間帯</p>
+                <p className="text-xs text-muted-foreground">
+                  記録一覧ページのタイムラインに表示する開始時刻と終了時刻を設定します。
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="space-y-2">
+                  <label
+                    htmlFor="option-active-start-hour"
+                    className="text-sm font-medium"
+                  >
+                    開始時刻
+                  </label>
+                  <Select
+                    value={activeStartHour.toString()}
+                    onValueChange={(value) => {
+                      setActiveStartHour(Number.parseInt(value, 10));
+                      setActiveHoursError(null);
+                    }}
+                  >
+                    <SelectTrigger
+                      id="option-active-start-hour"
+                      className="w-[120px]"
+                    >
+                      <SelectValue placeholder="開始時刻を選択" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ACTIVE_HOUR_OPTIONS.slice(0, -1).map((hour) => (
+                        <SelectItem key={hour} value={hour.toString()}>
+                          {formatActiveHourLabel(hour)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <label
+                    htmlFor="option-active-end-hour"
+                    className="text-sm font-medium"
+                  >
+                    終了時刻
+                  </label>
+                  <Select
+                    value={activeEndHour.toString()}
+                    onValueChange={(value) => {
+                      setActiveEndHour(Number.parseInt(value, 10));
+                      setActiveHoursError(null);
+                    }}
+                  >
+                    <SelectTrigger
+                      id="option-active-end-hour"
+                      className="w-[120px]"
+                    >
+                      <SelectValue placeholder="終了時刻を選択" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ACTIVE_HOUR_OPTIONS.slice(1).map((hour) => (
+                        <SelectItem key={hour} value={hour.toString()}>
+                          {formatActiveHourLabel(hour)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Button
+                  variant="outline"
+                  onClick={() => void handleSaveActiveHours()}
+                  disabled={savingActiveHours}
+                >
+                  {savingActiveHours ? "保存中..." : "保存"}
+                </Button>
+              </div>
+
+              {activeHoursError && (
+                <p className="text-sm text-destructive">{activeHoursError}</p>
+              )}
+            </div>
           </div>
 
           <section className="space-y-4 rounded-lg border p-4">
@@ -510,7 +628,10 @@ export default function OptionsPage() {
                 setCategoryError(null);
               }}
             />
-            <label htmlFor="edit-category-color" className="text-sm font-medium">
+            <label
+              htmlFor="edit-category-color"
+              className="text-sm font-medium"
+            >
               カテゴリ色
             </label>
             <Input
