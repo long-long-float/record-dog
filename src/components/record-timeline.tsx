@@ -33,7 +33,8 @@ type RecordTimelineProps = {
 
 function getHourMarkers(startHour: number, endHour: number): number[] {
   return Array.from(
-    { length: Math.max(0, endHour - startHour) + 1 },
+    // Don't include end hour as a marker since it's the end boundary
+    { length: Math.max(0, endHour - startHour) },
     (_, index) => startHour + index,
   );
 }
