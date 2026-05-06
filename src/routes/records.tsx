@@ -26,8 +26,8 @@ import { getTotalCoveredSeconds, type TimeRange } from "@/lib/time-ranges";
 import type { TimeRecord } from "@/lib/types";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
-const WEEKDAY_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
-const UNCATEGORIZED_LABEL = "未分類";
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const UNCATEGORIZED_LABEL = "Uncategorized";
 
 type DaySummary = {
   date: Date;
@@ -117,7 +117,7 @@ function getDateKey(date: Date): string {
 
 function formatTimelineRowLabel(label: string): string {
   const normalized = label.trim();
-  return normalized.length > 0 ? normalized : "自動記録";
+  return normalized.length > 0 ? normalized : "Auto Record";
 }
 
 export default function RecordsPage() {
@@ -306,9 +306,9 @@ export default function RecordsPage() {
         endPercent,
         color: record.categoryColor,
         startLabel: formatTimestamp(overlapStart),
-        endLabel: record.endTime ? formatTimestamp(overlapEnd) : "進行中",
+        endLabel: record.endTime ? formatTimestamp(overlapEnd) : "Ongoing",
         durationLabel: formatDuration(overlapEnd - overlapStart),
-        recordTypeLabel: record.isAuto ? "自動" : "手動",
+        recordTypeLabel: record.isAuto ? "Auto" : "Manual",
         categoryLabel: record.categoryName || "-",
         descriptionLabel: label,
       };
@@ -329,7 +329,7 @@ export default function RecordsPage() {
     }
 
     const rows: TimelineRow[] = [...autoRows.entries()]
-      .sort(([left], [right]) => left.localeCompare(right, "ja"))
+      .sort(([left], [right]) => left.localeCompare(right, "en"))
       .map(([label, segments]) => ({
         key: `auto-${label}`,
         label,
@@ -341,7 +341,7 @@ export default function RecordsPage() {
     if (manualSegments.length > 0) {
       rows.push({
         key: "manual",
-        label: "手動",
+        label: "Manual",
         segments: [...manualSegments].sort(
           (left, right) => left.startPercent - right.startPercent,
         ),
@@ -386,7 +386,7 @@ export default function RecordsPage() {
     }
 
     return [...map.values()].sort((left, right) =>
-      left.categoryName.localeCompare(right.categoryName, "ja"),
+      left.categoryName.localeCompare(right.categoryName, "en"),
     );
   }, [selectedDayRecords, selectedDaySummary.startTime, selectedDayFilterEnd]);
 
@@ -399,12 +399,12 @@ export default function RecordsPage() {
     <section className="space-y-6">
       <header className="space-y-1">
         <div>
-          <h1 className="text-2xl font-semibold">記録一覧</h1>
+          <h1 className="text-2xl font-semibold">Records</h1>
         </div>
       </header>
 
       {loading && (
-        <p className="text-sm text-muted-foreground">読み込み中...</p>
+        <p className="text-sm text-muted-foreground">Loading...</p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -419,12 +419,12 @@ export default function RecordsPage() {
               </PopoverTrigger>
               <PopoverContent className="w-auto p-4">
                 <PopoverHeader>
-                  <PopoverTitle>日時指定</PopoverTitle>
+                  <PopoverTitle>Select Date</PopoverTitle>
                 </PopoverHeader>
 
                 <div className="flex justify-end">
                   <Button variant="outline" size="sm" onClick={moveToToday}>
-                    今日
+                    Today
                   </Button>
                 </div>
 
@@ -450,7 +450,7 @@ export default function RecordsPage() {
                     className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
                     formatters={{
                       formatMonthDropdown: (date) =>
-                        date.toLocaleString("ja-JP", { month: "long" }),
+                        date.toLocaleString("en-US", { month: "long" }),
                     }}
                     components={{
                       DayButton: ({ children, day, modifiers, ...props }) => {
@@ -483,22 +483,22 @@ export default function RecordsPage() {
           <section className="space-y-4">
             <header>
               <h2 className="text-lg font-semibold">
-                {formatDayLabel(selectedDaySummary.date)} の記録
+                {formatDayLabel(selectedDaySummary.date)} Records
               </h2>
               <p className="text-sm text-muted-foreground">
-                合計作業時間: {formatDuration(selectedDaySummary.totalSeconds)}
+                Total work time: {formatDuration(selectedDaySummary.totalSeconds)}
               </p>
             </header>
 
             <section className="space-y-2">
-              <h3 className="text-sm font-medium">1日のタイムライン</h3>
+              <h3 className="text-sm font-medium">Daily Timeline</h3>
               <p className="text-xs text-muted-foreground">
-                表示時間帯: {formatActiveHourLabel(activeStartHour)} -{" "}
+                Display hours: {formatActiveHourLabel(activeStartHour)} -{" "}
                 {formatActiveHourLabel(activeEndHour)}
               </p>
               {selectedDayTimelineRows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  この日のタイムラインに表示する記録はありません。
+                  No records to display in this day's timeline.
                 </p>
               ) : (
                 <RecordTimeline
@@ -515,14 +515,14 @@ export default function RecordsPage() {
 
             {selectedDayCategorySummaries.length > 0 && (
               <section className="space-y-2">
-                <h3 className="text-sm font-medium">カテゴリ別集計</h3>
+                <h3 className="text-sm font-medium">By Category</h3>
                 <div className="overflow-x-auto rounded-lg border">
                   <table className="w-full border-collapse text-sm">
                     <thead className="bg-muted/40 text-left">
                       <tr>
-                        <th className="px-3 py-2">カテゴリ</th>
-                        <th className="px-3 py-2">記録数</th>
-                        <th className="px-3 py-2">作業時間</th>
+                        <th className="px-3 py-2">Category</th>
+                        <th className="px-3 py-2">Records</th>
+                        <th className="px-3 py-2">Duration</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -543,19 +543,19 @@ export default function RecordsPage() {
 
             {selectedDayRecords.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                この日の記録はありません。
+                No records for this day.
               </p>
             ) : (
               <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full border-collapse text-sm">
                   <thead className="bg-muted/40 text-left">
                     <tr>
-                      <th className="px-3 py-2">開始</th>
-                      <th className="px-3 py-2">終了</th>
-                      <th className="px-3 py-2">作業時間</th>
-                      <th className="px-3 py-2">記録種別</th>
-                      <th className="px-3 py-2">カテゴリ</th>
-                      <th className="px-3 py-2">説明</th>
+                      <th className="px-3 py-2">Start</th>
+                      <th className="px-3 py-2">End</th>
+                      <th className="px-3 py-2">Duration</th>
+                      <th className="px-3 py-2">Type</th>
+                      <th className="px-3 py-2">Category</th>
+                      <th className="px-3 py-2">Description</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -567,13 +567,13 @@ export default function RecordsPage() {
                         <td className="px-3 py-2">
                           {record.endTime
                             ? formatTimestamp(record.endTime)
-                            : "進行中"}
+                            : "Ongoing"}
                         </td>
                         <td className="px-3 py-2">
                           {formatDuration(getRecordDuration(record))}
                         </td>
                         <td className="px-3 py-2">
-                          {record.isAuto ? "自動" : "手動"}
+                          {record.isAuto ? "Auto" : "Manual"}
                         </td>
                         <td className="px-3 py-2">
                           {record.categoryName || "-"}

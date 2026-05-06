@@ -1,3 +1,11 @@
+# Certificates
+*.cer
+*.pfx
+
+# Installer
+*.msix
+RecordDog_template.xml
+
 # Logs
 logs
 *.log

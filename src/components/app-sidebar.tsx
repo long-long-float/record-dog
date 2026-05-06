@@ -15,22 +15,22 @@ import {
 
 const menuItems = [
   {
-    label: "打刻",
+    label: "Recorder",
     to: "/",
     icon: Clock3,
   },
   {
-    label: "記録一覧",
+    label: "Records",
     to: "/records",
     icon: List,
   },
   {
-    label: "プロセス設定一覧",
+    label: "Process Configs",
     to: "/process-configs",
     icon: Database,
   },
   {
-    label: "オプション",
+    label: "Options",
     to: "/options",
     icon: Settings,
   },

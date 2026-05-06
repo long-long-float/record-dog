@@ -52,7 +52,7 @@ import {
 } from "@/lib/settings";
 import type { Category } from "@/lib/types";
 
-const LICENSE_LOAD_ERROR_MESSAGE = "ライセンス情報の読み込みに失敗しました。";
+const LICENSE_LOAD_ERROR_MESSAGE = "Failed to load license information.";
 const ACTIVE_HOUR_OPTIONS = Array.from({ length: 25 }, (_, index) => index);
 
 export default function OptionsPage() {
@@ -164,7 +164,7 @@ export default function OptionsPage() {
 
   const handleSaveActiveHours = async () => {
     if (!isValidActiveHours(activeStartHour, activeEndHour)) {
-      setActiveHoursError("開始時刻と終了時刻は異なる値を設定してください。");
+      setActiveHoursError("Please set different values for start and end hour.");
       return;
     }
 
@@ -174,7 +174,7 @@ export default function OptionsPage() {
       await setActiveHours(activeStartHour, activeEndHour);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "表示時間帯の更新に失敗しました。";
+        e instanceof Error ? e.message : "Failed to update timeline display hours.";
       setActiveHoursError(message);
     } finally {
       setSavingActiveHours(false);
@@ -221,7 +221,7 @@ export default function OptionsPage() {
       const message =
         e instanceof Error
           ? e.message
-          : "ログディレクトリを開く際にエラーが発生しました。";
+          : "An error occurred while opening the log directory.";
       setError(message);
       console.error("Failed to open log directory:", e);
     }
@@ -238,7 +238,7 @@ export default function OptionsPage() {
       setNewCategoryColor(DEFAULT_CATEGORY_COLOR);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "カテゴリの追加に失敗しました。";
+        e instanceof Error ? e.message : "Failed to add category.";
       setCategoryError(message);
     } finally {
       setAddingCategory(false);
@@ -269,7 +269,7 @@ export default function OptionsPage() {
       setEditingColor(DEFAULT_CATEGORY_COLOR);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "カテゴリの更新に失敗しました。";
+        e instanceof Error ? e.message : "Failed to update category.";
       setCategoryError(message);
     } finally {
       setSavingCategoryId(null);
@@ -302,7 +302,7 @@ export default function OptionsPage() {
       setCategoryToDelete(null);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "カテゴリの削除に失敗しました。";
+        e instanceof Error ? e.message : "Failed to delete category.";
       setCategoryError(message);
     } finally {
       setSavingCategoryId(null);
@@ -314,9 +314,9 @@ export default function OptionsPage() {
       <header>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">オプション</h1>
+            <h1 className="text-2xl font-semibold">Options</h1>
             <p className="text-sm text-muted-foreground">
-              自動起動と自動打刻の有効/無効を設定できます。
+              Configure automatic startup and automatic tracking.
             </p>
           </div>
 
@@ -327,7 +327,7 @@ export default function OptionsPage() {
                 void handleOpenLogDirectory();
               }}
             >
-              ログディレクトリを開く
+              Open Log Directory
             </Button>
 
             <Dialog
@@ -335,17 +335,17 @@ export default function OptionsPage() {
               onOpenChange={handleLicenseDialogOpenChange}
             >
               <DialogTrigger asChild>
-                <Button variant="outline">ライセンス</Button>
+                <Button variant="outline">Licenses</Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
-                  <DialogTitle>ライセンス</DialogTitle>
+                  <DialogTitle>Licenses</DialogTitle>
                 </DialogHeader>
 
                 <div className="max-h-[70vh] overflow-y-auto rounded-md border bg-muted/20 p-3 font-mono text-xs">
                   {licenseLoading && (
                     <p className="font-sans text-sm text-muted-foreground">
-                      読み込み中...
+                      Loading...
                     </p>
                   )}
                   {licenseError && (
@@ -368,7 +368,7 @@ export default function OptionsPage() {
       </header>
 
       {loading && (
-        <p className="text-sm text-muted-foreground">読み込み中...</p>
+        <p className="text-sm text-muted-foreground">Loading...</p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -379,7 +379,7 @@ export default function OptionsPage() {
               htmlFor="option-autostart"
               className="flex items-center justify-between gap-4"
             >
-              <span className="text-sm font-medium">自動起動を有効にする</span>
+              <span className="text-sm font-medium">Enable Auto-start</span>
               <Input
                 id="option-autostart"
                 className="h-5 w-5"
@@ -392,14 +392,14 @@ export default function OptionsPage() {
             </label>
 
             <p className="text-xs text-muted-foreground">
-              有効化時はアプリ自動起動と自動打刻有効化を同時に設定します。
+              When enabled, this also turns on app auto-start and automatic tracking.
             </p>
 
             <label
               htmlFor="option-autotrack"
               className="flex items-center justify-between gap-4"
             >
-              <span className="text-sm font-medium">自動打刻を有効にする</span>
+              <span className="text-sm font-medium">Enable Auto-tracking</span>
               <Input
                 id="option-autotrack"
                 className="h-5 w-5"
@@ -413,9 +413,9 @@ export default function OptionsPage() {
 
             <div className="space-y-3 border-t pt-4">
               <div>
-                <p className="text-sm font-medium">タイムライン表示時間帯</p>
+                <p className="text-sm font-medium">Timeline Display Hours</p>
                 <p className="text-xs text-muted-foreground">
-                  記録一覧ページのタイムラインに表示する開始時刻と終了時刻を設定します。
+                  Set the start and end hours shown in the timeline on the Records page.
                 </p>
               </div>
 
@@ -425,7 +425,7 @@ export default function OptionsPage() {
                     htmlFor="option-active-start-hour"
                     className="text-sm font-medium"
                   >
-                    開始時刻
+                    Start Hour
                   </label>
                   <Select
                     value={activeStartHour.toString()}
@@ -438,7 +438,7 @@ export default function OptionsPage() {
                       id="option-active-start-hour"
                       className="w-[120px]"
                     >
-                      <SelectValue placeholder="開始時刻を選択" />
+                      <SelectValue placeholder="Select start hour" />
                     </SelectTrigger>
                     <SelectContent>
                       {ACTIVE_HOUR_OPTIONS.slice(0, -1).map((hour) => (
@@ -455,7 +455,7 @@ export default function OptionsPage() {
                     htmlFor="option-active-end-hour"
                     className="text-sm font-medium"
                   >
-                    終了時刻
+                    End Hour
                   </label>
                   <Select
                     value={activeEndHour.toString()}
@@ -468,7 +468,7 @@ export default function OptionsPage() {
                       id="option-active-end-hour"
                       className="w-[120px]"
                     >
-                      <SelectValue placeholder="終了時刻を選択" />
+                      <SelectValue placeholder="Select end hour" />
                     </SelectTrigger>
                     <SelectContent>
                       {ACTIVE_HOUR_OPTIONS.slice(1).map((hour) => (
@@ -485,7 +485,7 @@ export default function OptionsPage() {
                   onClick={() => void handleSaveActiveHours()}
                   disabled={savingActiveHours}
                 >
-                  {savingActiveHours ? "保存中..." : "保存"}
+                  {savingActiveHours ? "Saving..." : "Save"}
                 </Button>
               </div>
 
@@ -497,9 +497,9 @@ export default function OptionsPage() {
 
           <section className="space-y-4 rounded-lg border p-4">
             <header className="space-y-1">
-              <h2 className="text-lg font-semibold">カテゴリ</h2>
+              <h2 className="text-lg font-semibold">Categories</h2>
               <p className="text-sm text-muted-foreground">
-                プロセス設定に紐づけるカテゴリを追加・編集・削除できます。
+                Add, edit, or delete categories linked to process configs.
               </p>
             </header>
 
@@ -510,7 +510,7 @@ export default function OptionsPage() {
                   setNewCategoryName(event.currentTarget.value);
                   setCategoryError(null);
                 }}
-                placeholder="例: Study"
+                placeholder="e.g. Study"
               />
               <Input
                 type="color"
@@ -519,14 +519,14 @@ export default function OptionsPage() {
                   setNewCategoryColor(event.currentTarget.value);
                   setCategoryError(null);
                 }}
-                aria-label="新しいカテゴリの色"
+                aria-label="New category color"
                 className="w-14 shrink-0 p-1"
               />
               <Button
                 onClick={() => void handleAddCategory()}
                 disabled={addingCategory}
               >
-                {addingCategory ? "追加中..." : "カテゴリ追加"}
+                {addingCategory ? "Adding..." : "Add Category"}
               </Button>
             </div>
 
@@ -536,7 +536,7 @@ export default function OptionsPage() {
 
             {categories.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                カテゴリはまだありません。
+                No categories yet.
               </p>
             ) : (
               <div className="overflow-x-auto rounded-lg border">
@@ -544,9 +544,9 @@ export default function OptionsPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>ID</TableHead>
-                      <TableHead>名前</TableHead>
-                      <TableHead>色</TableHead>
-                      <TableHead className="w-40">操作</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Color</TableHead>
+                      <TableHead className="w-40">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -576,7 +576,7 @@ export default function OptionsPage() {
                             }}
                             disabled={savingCategoryId === category.id}
                           >
-                            編集
+                            Edit
                           </Button>
                           <Button
                             variant="destructive"
@@ -586,7 +586,7 @@ export default function OptionsPage() {
                             }}
                             disabled={savingCategoryId === category.id}
                           >
-                            削除
+                            Delete
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -613,12 +613,12 @@ export default function OptionsPage() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>カテゴリ編集</DialogTitle>
+            <DialogTitle>Edit Category</DialogTitle>
           </DialogHeader>
 
           <div className="grid gap-2">
             <label htmlFor="edit-category-name" className="text-sm font-medium">
-              カテゴリ名
+              Category Name
             </label>
             <Input
               id="edit-category-name"
@@ -632,7 +632,7 @@ export default function OptionsPage() {
               htmlFor="edit-category-color"
               className="text-sm font-medium"
             >
-              カテゴリ色
+              Category Color
             </label>
             <Input
               id="edit-category-color"
@@ -651,7 +651,7 @@ export default function OptionsPage() {
               onClick={() => void handleUpdateCategory()}
               disabled={editingCategory === null || savingCategoryId !== null}
             >
-              保存
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -669,11 +669,11 @@ export default function OptionsPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>カテゴリを削除しますか？</AlertDialogTitle>
+            <AlertDialogTitle>Delete this category?</AlertDialogTitle>
             <AlertDialogDescription>
               {categoryToDelete
-                ? `「${categoryToDelete.name}」を削除します。関連するプロセス設定のカテゴリは未設定になります。`
-                : "関連するプロセス設定のカテゴリは未設定になります。"}
+                ? `Delete "${categoryToDelete.name}"? Linked process configs will have no category.`
+                : "Linked process configs will have no category."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -683,7 +683,7 @@ export default function OptionsPage() {
                 savingCategoryId === categoryToDelete.id
               }
             >
-              キャンセル
+              Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -693,7 +693,7 @@ export default function OptionsPage() {
                 savingCategoryId === categoryToDelete.id
               }
             >
-              削除
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
