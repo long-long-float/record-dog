@@ -76,9 +76,7 @@ export default function App() {
 
   return (
     <section className="space-y-6">
-      {loading && (
-        <p className="text-sm text-muted-foreground">読み込み中...</p>
-      )}
+      {loading && <p className="text-sm text-muted-foreground">Loading...</p>}
 
       {!loading && (
         <>
@@ -89,7 +87,7 @@ export default function App() {
             variant="destructive"
             onClick={() => void handleManualStart(description)}
           >
-            記録開始
+            Start Recording
           </Button>
 
           <div className="flex gap-4 bg-background-counter rounded-lg border border-black p-2">
@@ -128,14 +126,14 @@ export default function App() {
 
           {activeRecords.length > 0 && (
             <div className="space-y-1">
-              <p className="text-sm font-medium">進行中の記録</p>
+              <p className="text-sm font-medium">Active Records</p>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>開始</TableHead>
-                    <TableHead>種別</TableHead>
-                    <TableHead>説明</TableHead>
-                    <TableHead>操作</TableHead>
+                    <TableHead>Start</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -144,12 +142,12 @@ export default function App() {
                       <TableCell>
                         {formatRecordTime(record.startTime)}
                       </TableCell>
-                      <TableCell>{record.isAuto ? "自動" : "手動"}</TableCell>
+                      <TableCell>{record.isAuto ? "Auto" : "Manual"}</TableCell>
                       <TableCell>{record.description || "-"}</TableCell>
                       <TableCell>
                         {record.isAuto ? (
                           <Button variant="outline" size="sm" disabled={true}>
-                            実行中のプロセスを終了
+                            Stop Running Process
                           </Button>
                         ) : (
                           <Button
@@ -157,7 +155,7 @@ export default function App() {
                             size="sm"
                             onClick={() => void handleManualStop(record.id)}
                           >
-                            記録終了
+                            Stop Recording
                           </Button>
                         )}
                       </TableCell>
@@ -170,7 +168,7 @@ export default function App() {
 
           <div className="space-y-1">
             <label htmlFor="task-description" className="text-sm font-medium">
-              タスク説明
+              Task Description
             </label>
             <Input
               id="task-description"
@@ -178,13 +176,13 @@ export default function App() {
               onChange={(event) => {
                 setDescription(event.currentTarget.value);
               }}
-              placeholder="例: 仕様書の作成"
+              placeholder="e.g. Draft a specification"
             />
           </div>
 
           {runningProcesses.length > 0 && (
             <div className="space-y-1">
-              <p className="text-sm font-medium">実行中のプロセス</p>
+              <p className="text-sm font-medium">Running Processes</p>
               <Table>
                 <TableBody>
                   {runningProcesses.map((proc) => (

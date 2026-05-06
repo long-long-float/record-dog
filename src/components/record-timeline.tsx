@@ -117,9 +117,9 @@ export function RecordTimeline({
                         <p>
                           {segment.startLabel} - {segment.endLabel}
                         </p>
-                        <p>作業時間: {segment.durationLabel}</p>
-                        <p>記録種別: {segment.recordTypeLabel}</p>
-                        <p>カテゴリ: {segment.categoryLabel}</p>
+                        <p>Duration: {segment.durationLabel}</p>
+                        <p>Type: {segment.recordTypeLabel}</p>
+                        <p>Category: {segment.categoryLabel}</p>
                       </div>
                     </TooltipContent>
                   </Tooltip>

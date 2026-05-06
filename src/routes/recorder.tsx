@@ -90,7 +90,7 @@ export default function Recorder() {
 
   const [displayCount, setDisplayCount] = useState(0);
 
-  // タスクトレイの初期化やウィンドウのcloseイベントの処理を行う
+  // Initialize the tray icon and handle window close events.
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
@@ -183,7 +183,7 @@ export default function Recorder() {
     };
   }, []);
 
-  // 各種状態の初期化をする
+  // Initialize recorder state.
   useEffect(() => {
     let mounted = true;
 
@@ -210,7 +210,7 @@ export default function Recorder() {
         }
 
         const message =
-          e instanceof Error ? e.message : "初期化に失敗しました。";
+          e instanceof Error ? e.message : "Failed to initialize.";
         setErrorMessage(message);
         await error(message);
       } finally {
@@ -227,7 +227,7 @@ export default function Recorder() {
     };
   }, []);
 
-  // elapsedを1秒ごとに更新をする
+  // Update elapsed time every second.
   useEffect(() => {
     if (!primaryActiveRecord) {
       setElapsed(0);
@@ -245,7 +245,7 @@ export default function Recorder() {
     };
   }, [primaryActiveRecord]);
 
-  // 定期的にプロセスをチェックして、打刻の自動開始/停止を行う
+  // Periodically check processes and auto-start/stop records.
   useEffect(() => {
     if (!autoTrackEnabled) {
       return;
@@ -317,7 +317,7 @@ export default function Recorder() {
     };
   }, [autoTrackEnabled]);
 
-  // 記録中かどうかをタスクトレイに表示する
+  // Reflect recording state in the tray icon.
   useEffect(() => {
     (async () => {
       if (activeRecords.length > 0) {
@@ -362,7 +362,7 @@ export default function Recorder() {
       setElapsed(getElapsed(getPrimaryActiveRecord(current)));
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "作業開始の記録に失敗しました。";
+        e instanceof Error ? e.message : "Failed to start recording.";
       setErrorMessage(message);
       await error(message);
     }
@@ -377,7 +377,7 @@ export default function Recorder() {
       setElapsed(getElapsed(getPrimaryActiveRecord(current)));
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "作業終了の記録に失敗しました。";
+        e instanceof Error ? e.message : "Failed to stop recording.";
       setErrorMessage(message);
       await error(message);
     }

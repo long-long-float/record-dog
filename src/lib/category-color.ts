@@ -6,7 +6,7 @@ export function normalizeCategoryColor(color: string): string {
   const normalized = color.trim();
 
   if (!CATEGORY_COLOR_PATTERN.test(normalized)) {
-    throw new Error("カテゴリ色が不正です。");
+    throw new Error("Invalid category color.");
   }
 
   return normalized.toLowerCase();

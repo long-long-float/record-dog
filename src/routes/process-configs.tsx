@@ -59,7 +59,7 @@ type ProcessSearchResult = {
   processes: ProcessSearchItem[];
 };
 
-const SELECT_PROCESS_ERROR = "追加するプロセスを選択してください。";
+const SELECT_PROCESS_ERROR = "Please select a process to add.";
 
 export default function ProcessConfigsPage() {
   const [configs, setConfigs] = useState<ProcessConfigListItem[]>([]);
@@ -152,7 +152,7 @@ export default function ProcessConfigsPage() {
     const trimmed = query.trim();
 
     if (!trimmed) {
-      setSearchError("プロセス名またはウィンドウタイトルを入力してください。");
+      setSearchError("Please enter a process name or window title.");
       setSearchResult(null);
       setSelectedProcessIndex(null);
       return;
@@ -171,7 +171,7 @@ export default function ProcessConfigsPage() {
       setSelectedProcessIndex(null);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "プロセス検索に失敗しました。";
+        e instanceof Error ? e.message : "Failed to search processes.";
       setSearchError(message);
       setSearchResult(null);
       setSelectedProcessIndex(null);
@@ -206,7 +206,7 @@ export default function ProcessConfigsPage() {
 
       if (!result.inserted) {
         setAddError(
-          "このプロセスとウィンドウタイトルの組み合わせは既に登録されています。",
+          "This executable and window title combination is already registered.",
         );
         return;
       }
@@ -216,7 +216,7 @@ export default function ProcessConfigsPage() {
       resetDialogState();
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "プロセス設定の追加に失敗しました。";
+        e instanceof Error ? e.message : "Failed to add process config.";
       setAddError(message);
     } finally {
       setAddingPath(null);
@@ -250,7 +250,7 @@ export default function ProcessConfigsPage() {
       resetEditDialogState();
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "プロセス設定の更新に失敗しました。";
+        e instanceof Error ? e.message : "Failed to update process config.";
       setActionError(message);
     } finally {
       setSavingConfigId(null);
@@ -277,7 +277,7 @@ export default function ProcessConfigsPage() {
       setConfigToDelete(null);
     } catch (e) {
       const message =
-        e instanceof Error ? e.message : "プロセス設定の削除に失敗しました。";
+        e instanceof Error ? e.message : "Failed to delete process config.";
       setActionError(message);
     } finally {
       setSavingConfigId(null);
@@ -308,9 +308,9 @@ export default function ProcessConfigsPage() {
       <header>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">プロセス設定一覧</h1>
+            <h1 className="text-2xl font-semibold">Process Configs</h1>
             <p className="text-sm text-muted-foreground">
-              process_configに保存されている検索文字列を表示します。
+              Displays search strings saved in process_config.
             </p>
           </div>
 
@@ -325,20 +325,21 @@ export default function ProcessConfigsPage() {
             }}
           >
             <DialogTrigger asChild>
-              <Button>プロセス追加</Button>
+              <Button>Add Process</Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-xl">
               <DialogHeader>
-                <DialogTitle>プロセス追加</DialogTitle>
+                <DialogTitle>Add Process</DialogTitle>
                 <DialogDescription>
-                  プロセス名またはウィンドウタイトルで検索し、追加したい項目を選択してください。
+                  Search by process name or window title, then select an item to
+                  add.
                 </DialogDescription>
               </DialogHeader>
 
               <div className="grid gap-3">
                 <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                   <Input
-                    placeholder="例: Code"
+                    placeholder="e.g. Code"
                     value={query}
                     onChange={(event) => {
                       setQuery(event.currentTarget.value);
@@ -356,7 +357,7 @@ export default function ProcessConfigsPage() {
                     onClick={() => void handleSearchProcesses()}
                     disabled={searchLoading}
                   >
-                    {searchLoading ? "検索中..." : "検索"}
+                    {searchLoading ? "Searching..." : "Search"}
                   </Button>
                 </div>
 
@@ -371,16 +372,16 @@ export default function ProcessConfigsPage() {
                   <div className="max-h-72 overflow-y-auto rounded-md border">
                     {searchResult.processes.length === 0 ? (
                       <p className="px-3 py-2 text-sm text-muted-foreground">
-                        一致するプロセスはありません。
+                        No matching processes found.
                       </p>
                     ) : (
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="w-12">選択</TableHead>
-                            <TableHead>プロセス名</TableHead>
-                            <TableHead>実行ファイル</TableHead>
-                            <TableHead>ウィンドウタイトル</TableHead>
+                            <TableHead className="w-12">Select</TableHead>
+                            <TableHead>Process Name</TableHead>
+                            <TableHead>Executable</TableHead>
+                            <TableHead>Window Title</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -406,7 +407,7 @@ export default function ProcessConfigsPage() {
                                   <input
                                     type="radio"
                                     name="process-search-result"
-                                    aria-label={`${process.process_name} / ${process.executable_path} を選択`}
+                                    aria-label={`Select ${process.process_name} / ${process.executable_path}`}
                                     checked={selectedProcessIndex === index}
                                     onChange={() => {
                                       handleSelectProcess(index);
@@ -434,7 +435,7 @@ export default function ProcessConfigsPage() {
 
                 <div className="grid gap-2">
                   <label htmlFor="window-title" className="text-sm font-medium">
-                    ウィンドウタイトル (部分一致)
+                    Window Title (Partial Match)
                   </label>
                   <Input
                     id="window-title"
@@ -445,12 +446,13 @@ export default function ProcessConfigsPage() {
                     }}
                   />
                   <p className="text-xs text-muted-foreground">
-                    入力した文字列を含むウィンドウタイトルのプロセスに一致します。空欄の場合は実行ファイルのみで判定します。
+                    Matches processes whose window title contains this text. If
+                    empty, only the executable path is used.
                   </p>
                 </div>
 
                 <Field>
-                  <FieldLabel>カテゴリ</FieldLabel>
+                  <FieldLabel>Category</FieldLabel>
                   <div className="flex items-center gap-2">
                     <Select
                       value={selectedCategoryId}
@@ -460,7 +462,7 @@ export default function ProcessConfigsPage() {
                       }}
                     >
                       <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="カテゴリを選択" />
+                        <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
@@ -479,7 +481,7 @@ export default function ProcessConfigsPage() {
                       variant="outline"
                       onClick={() => setSelectedCategoryId("")}
                     >
-                      クリア
+                      Clear
                     </Button>
                   </div>
                 </Field>
@@ -494,7 +496,7 @@ export default function ProcessConfigsPage() {
                     searchResult?.processes.length === 0
                   }
                 >
-                  {addingPath ? "追加中..." : "追加"}
+                  {addingPath ? "Adding..." : "Add"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -502,16 +504,12 @@ export default function ProcessConfigsPage() {
         </div>
       </header>
 
-      {loading && (
-        <p className="text-sm text-muted-foreground">読み込み中...</p>
-      )}
+      {loading && <p className="text-sm text-muted-foreground">Loading...</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {actionError && <p className="text-sm text-destructive">{actionError}</p>}
 
       {!loading && !error && configs.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          プロセス設定はまだありません。
-        </p>
+        <p className="text-sm text-muted-foreground">No process configs yet.</p>
       )}
 
       {!loading && !error && configs.length > 0 && (
@@ -520,10 +518,10 @@ export default function ProcessConfigsPage() {
             <thead className="bg-muted/40 text-left">
               <tr>
                 <th className="px-3 py-2">ID</th>
-                <th className="px-3 py-2">実行ファイル</th>
-                <th className="px-3 py-2">ウィンドウタイトル</th>
-                <th className="px-3 py-2">カテゴリ</th>
-                <th className="px-3 py-2">操作</th>
+                <th className="px-3 py-2">Executable</th>
+                <th className="px-3 py-2">Window Title</th>
+                <th className="px-3 py-2">Category</th>
+                <th className="px-3 py-2">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -542,7 +540,7 @@ export default function ProcessConfigsPage() {
                       }}
                       disabled={savingConfigId === config.id}
                     >
-                      編集
+                      Edit
                     </Button>
                     <Button
                       variant="destructive"
@@ -553,7 +551,7 @@ export default function ProcessConfigsPage() {
                       }}
                       disabled={savingConfigId === config.id}
                     >
-                      削除
+                      Delete
                     </Button>
                   </td>
                 </tr>
@@ -575,15 +573,15 @@ export default function ProcessConfigsPage() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>プロセス設定編集</DialogTitle>
+            <DialogTitle>Edit Process Config</DialogTitle>
             <DialogDescription>
-              ウィンドウタイトルとカテゴリを変更できます。
+              You can change the window title and category.
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4">
             <div className="grid gap-1">
-              <p className="text-sm font-medium">実行ファイル</p>
+              <p className="text-sm font-medium">Executable</p>
               <p className="text-sm text-muted-foreground break-all">
                 {editingConfig?.executablePath || "-"}
               </p>
@@ -594,7 +592,7 @@ export default function ProcessConfigsPage() {
                 htmlFor="edit-process-window-title"
                 className="text-sm font-medium"
               >
-                ウィンドウタイトル (部分一致)
+                Window Title (Partial Match)
               </label>
               <Input
                 id="edit-process-window-title"
@@ -607,7 +605,7 @@ export default function ProcessConfigsPage() {
             </div>
 
             <Field>
-              <FieldLabel>カテゴリ</FieldLabel>
+              <FieldLabel>Category</FieldLabel>
               <div className="flex items-center gap-2">
                 <Select
                   value={editingCategoryId}
@@ -617,7 +615,7 @@ export default function ProcessConfigsPage() {
                   }}
                 >
                   <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="カテゴリを選択" />
+                    <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
@@ -639,7 +637,7 @@ export default function ProcessConfigsPage() {
                     setActionError(null);
                   }}
                 >
-                  クリア
+                  Clear
                 </Button>
               </div>
             </Field>
@@ -650,7 +648,7 @@ export default function ProcessConfigsPage() {
               onClick={() => void handleUpdateProcessConfig()}
               disabled={editingConfig === null || savingConfigId !== null}
             >
-              保存
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -668,11 +666,11 @@ export default function ProcessConfigsPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>プロセス設定を削除しますか？</AlertDialogTitle>
+            <AlertDialogTitle>Delete this process config?</AlertDialogTitle>
             <AlertDialogDescription>
               {configToDelete
-                ? `「${configToDelete.executablePath}」の設定を削除します。`
-                : "この操作は元に戻せません。"}
+                ? `Delete settings for "${configToDelete.executablePath}".`
+                : "This action cannot be undone."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -681,7 +679,7 @@ export default function ProcessConfigsPage() {
                 configToDelete !== null && savingConfigId === configToDelete.id
               }
             >
-              キャンセル
+              Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -690,7 +688,7 @@ export default function ProcessConfigsPage() {
                 configToDelete === null || savingConfigId === configToDelete.id
               }
             >
-              削除
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

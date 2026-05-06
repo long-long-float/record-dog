@@ -291,7 +291,7 @@ export async function addProcessConfig(
   const normalizedWindowTitle = windowTitle.trim();
 
   if (!normalized) {
-    throw new Error("検索文字列が空です。");
+    throw new Error("Search string cannot be empty.");
   }
 
   const db = await getDb();
@@ -344,7 +344,7 @@ export async function addProcessConfig(
   );
 
   if (inserted.length === 0) {
-    throw new Error("プロセス設定の追加に失敗しました。");
+    throw new Error("Failed to add process config.");
   }
 
   return {
@@ -387,7 +387,7 @@ export async function updateProcessConfig(
   );
 
   if (updated.length === 0) {
-    throw new Error("プロセス設定の更新に失敗しました。");
+    throw new Error("Failed to update process config.");
   }
 
   return {
@@ -429,7 +429,7 @@ export async function addCategory(
   const normalizedColor = normalizeCategoryColor(color);
 
   if (!normalized) {
-    throw new Error("カテゴリ名を入力してください。");
+    throw new Error("Please enter a category name.");
   }
 
   const db = await getDb();
@@ -439,7 +439,7 @@ export async function addCategory(
   );
 
   if (existing.length > 0) {
-    throw new Error("同じ名前のカテゴリは既に存在します。");
+    throw new Error("A category with the same name already exists.");
   }
 
   await db.execute("INSERT INTO category (name, color) VALUES (?, ?)", [
@@ -453,7 +453,7 @@ export async function addCategory(
   );
 
   if (inserted.length === 0) {
-    throw new Error("カテゴリの追加に失敗しました。");
+    throw new Error("Failed to add category.");
   }
 
   return mapCategory(inserted[0]);
@@ -468,7 +468,7 @@ export async function updateCategory(
   const normalizedColor = normalizeCategoryColor(color);
 
   if (!normalized) {
-    throw new Error("カテゴリ名を入力してください。");
+    throw new Error("Please enter a category name.");
   }
 
   const db = await getDb();
@@ -478,7 +478,7 @@ export async function updateCategory(
   );
 
   if (existing.length > 0) {
-    throw new Error("同じ名前のカテゴリは既に存在します。");
+    throw new Error("A category with the same name already exists.");
   }
 
   await db.execute("UPDATE category SET name = ?, color = ? WHERE id = ?", [

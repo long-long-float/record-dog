@@ -11,9 +11,11 @@ test("normalizes valid category colors", () => {
 
 test("rejects invalid category colors", () => {
   expect(() => normalizeCategoryColor("green")).toThrow(
-    "カテゴリ色が不正です。",
+    "Invalid category color.",
   );
-  expect(() => normalizeCategoryColor("#123")).toThrow("カテゴリ色が不正です。");
+  expect(() => normalizeCategoryColor("#123")).toThrow(
+    "Invalid category color.",
+  );
 });
 
 test("falls back to the default category color", () => {
