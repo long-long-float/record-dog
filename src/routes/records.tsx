@@ -4,6 +4,16 @@ import {
   type TimelineRow,
   type TimelineSegment,
 } from "@/components/record-timeline";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import {
@@ -19,11 +29,12 @@ import {
   DEFAULT_ACTIVE_START_HOUR,
   formatActiveHourLabel,
 } from "@/lib/active-hours";
-import { listRecords } from "@/lib/db";
+import { deleteRecord, listRecords } from "@/lib/db";
 import { getFilename } from "@/lib/get-filename";
 import { loadSettings } from "@/lib/settings";
 import { getTotalCoveredSeconds, type TimeRange } from "@/lib/time-ranges";
 import type { TimeRecord } from "@/lib/types";
+import { X } from "lucide-react";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -134,6 +145,8 @@ export default function RecordsPage() {
     new Date(today.getFullYear(), today.getMonth(), 1),
   );
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [recordToDelete, setRecordToDelete] = useState<TimeRecord | null>(null);
+  const [deletingRecordId, setDeletingRecordId] = useState<number | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -176,6 +189,20 @@ export default function RecordsPage() {
       mounted = false;
     };
   }, []);
+
+  const handleConfirmDeleteRecord = async () => {
+    if (!recordToDelete) return;
+    try {
+      setDeletingRecordId(recordToDelete.id);
+      await deleteRecord(recordToDelete.id);
+      setRecords((prev) => prev.filter((r) => r.id !== recordToDelete.id));
+      setRecordToDelete(null);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setDeletingRecordId(null);
+    }
+  };
 
   const daySummaryMap = useMemo(() => {
     const map = new Map<string, DaySummaryWithRanges>();
@@ -555,6 +582,7 @@ export default function RecordsPage() {
                       <th className="px-3 py-2">Type</th>
                       <th className="px-3 py-2">Category</th>
                       <th className="px-3 py-2">Description</th>
+                      <th className="px-3 py-2"></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -580,6 +608,17 @@ export default function RecordsPage() {
                         <td className="px-3 py-2">
                           {record.description || "-"}
                         </td>
+                        <td className="px-3 py-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                            disabled={deletingRecordId === record.id}
+                            onClick={() => setRecordToDelete(record)}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -589,6 +628,35 @@ export default function RecordsPage() {
           </section>
         </div>
       )}
+      <AlertDialog
+        open={recordToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setRecordToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this record?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {recordToDelete
+                ? `Delete record from ${formatTimestamp(recordToDelete.startTime)}.`
+                : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingRecordId !== null}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void handleConfirmDeleteRecord()}
+              disabled={recordToDelete === null || deletingRecordId !== null}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
