@@ -17,6 +17,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldTitle } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
   Popover,
   PopoverContent,
   PopoverHeader,
@@ -24,16 +33,23 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   createActiveRangeForDay,
   DEFAULT_ACTIVE_END_HOUR,
   DEFAULT_ACTIVE_START_HOUR,
   formatActiveHourLabel,
 } from "@/lib/active-hours";
-import { deleteRecord, listRecords } from "@/lib/db";
+import { addManualRecord, deleteRecord, listCategories, listRecords } from "@/lib/db";
 import { getFilename } from "@/lib/get-filename";
 import { loadSettings } from "@/lib/settings";
 import { getTotalCoveredSeconds, type TimeRange } from "@/lib/time-ranges";
-import type { TimeRecord } from "@/lib/types";
+import type { Category, TimeRecord } from "@/lib/types";
 import { X } from "lucide-react";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
@@ -131,9 +147,44 @@ function formatTimelineRowLabel(label: string): string {
   return normalized.length > 0 ? normalized : "Auto Record";
 }
 
+type AddForm = {
+  startStr: string;
+  endStr: string;
+  categoryId: string;
+  description: string;
+};
+
+function toDatetimeLocal(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  const year = date.getFullYear();
+  const month = (date.getMonth() + 1).toString().padStart(2, "0");
+  const day = date.getDate().toString().padStart(2, "0");
+  const hours = date.getHours().toString().padStart(2, "0");
+  const minutes = date.getMinutes().toString().padStart(2, "0");
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function defaultStartForDate(date: Date): string {
+  const now = new Date();
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (isToday) {
+    now.setSeconds(0, 0);
+    return toDatetimeLocal(Math.floor(now.getTime() / 1000));
+  }
+
+  const d = new Date(date);
+  d.setHours(9, 0, 0, 0);
+  return toDatetimeLocal(Math.floor(d.getTime() / 1000));
+}
+
 export default function RecordsPage() {
   const today = useMemo(() => startOfDay(new Date()), []);
   const [records, setRecords] = useState<TimeRecord[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [activeStartHour, setActiveStartHour] = useState(
     DEFAULT_ACTIVE_START_HOUR,
   );
@@ -147,6 +198,15 @@ export default function RecordsPage() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState<TimeRecord | null>(null);
   const [deletingRecordId, setDeletingRecordId] = useState<number | null>(null);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [addForm, setAddForm] = useState<AddForm>({
+    startStr: "",
+    endStr: "",
+    categoryId: "",
+    description: "",
+  });
+  const [addSubmitting, setAddSubmitting] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -156,9 +216,10 @@ export default function RecordsPage() {
         setLoading(true);
         setError(null);
 
-        const [rows, settings] = await Promise.all([
+        const [rows, settings, cats] = await Promise.all([
           listRecords(),
           loadSettings(),
+          listCategories(),
         ]);
 
         if (!mounted) {
@@ -168,6 +229,7 @@ export default function RecordsPage() {
         setRecords(rows);
         setActiveStartHour(settings.activeStartHour);
         setActiveEndHour(settings.activeEndHour);
+        setCategories(cats);
       } catch (e) {
         if (!mounted) {
           return;
@@ -201,6 +263,52 @@ export default function RecordsPage() {
       console.error(e);
     } finally {
       setDeletingRecordId(null);
+    }
+  };
+
+  const handleOpenAddDialog = () => {
+    setAddForm({
+      startStr: defaultStartForDate(selectedDate),
+      endStr: "",
+      categoryId: "",
+      description: "",
+    });
+    setAddError(null);
+    setAddDialogOpen(true);
+  };
+
+  const handleAddRecord = async () => {
+    if (!addForm.startStr) {
+      setAddError("Start time is required.");
+      return;
+    }
+
+    const startTime = Math.floor(new Date(addForm.startStr).getTime() / 1000);
+    const endTime = addForm.endStr
+      ? Math.floor(new Date(addForm.endStr).getTime() / 1000)
+      : null;
+
+    if (endTime !== null && endTime <= startTime) {
+      setAddError("End time must be after start time.");
+      return;
+    }
+
+    try {
+      setAddSubmitting(true);
+      setAddError(null);
+      const categoryId = addForm.categoryId ? Number(addForm.categoryId) : null;
+      const record = await addManualRecord(
+        startTime,
+        endTime,
+        categoryId,
+        addForm.description,
+      );
+      setRecords((prev) => [record, ...prev].sort((a, b) => b.startTime - a.startTime));
+      setAddDialogOpen(false);
+    } catch (e) {
+      setAddError(e instanceof Error ? e.message : "Failed to add record.");
+    } finally {
+      setAddSubmitting(false);
     }
   };
 
@@ -425,8 +533,9 @@ export default function RecordsPage() {
   return (
     <section className="space-y-6">
       <header className="space-y-1">
-        <div>
+        <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold">Records</h1>
+          <Button onClick={handleOpenAddDialog}>Add record</Button>
         </div>
       </header>
 
@@ -628,6 +737,89 @@ export default function RecordsPage() {
           </section>
         </div>
       )}
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add record</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Field>
+              <FieldTitle>Start</FieldTitle>
+              <Input
+                type="datetime-local"
+                value={addForm.startStr}
+                onChange={(e) =>
+                  setAddForm((prev) => ({ ...prev, startStr: e.target.value }))
+                }
+              />
+            </Field>
+            <Field>
+              <FieldTitle>End</FieldTitle>
+              <Input
+                type="datetime-local"
+                value={addForm.endStr}
+                onChange={(e) =>
+                  setAddForm((prev) => ({ ...prev, endStr: e.target.value }))
+                }
+              />
+            </Field>
+            <Field>
+              <FieldTitle>Category</FieldTitle>
+              <Select
+                value={addForm.categoryId}
+                onValueChange={(value) =>
+                  setAddForm((prev) => ({ ...prev, categoryId: value }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">None</SelectItem>
+                  {categories.map((cat) => (
+                    <SelectItem key={cat.id} value={String(cat.id)}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldTitle>Description</FieldTitle>
+              <Input
+                type="text"
+                placeholder="Optional"
+                value={addForm.description}
+                onChange={(e) =>
+                  setAddForm((prev) => ({
+                    ...prev,
+                    description: e.target.value,
+                  }))
+                }
+              />
+            </Field>
+            {addError && (
+              <p className="text-sm text-destructive">{addError}</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setAddDialogOpen(false)}
+              disabled={addSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void handleAddRecord()}
+              disabled={addSubmitting}
+            >
+              Add
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog
         open={recordToDelete !== null}
         onOpenChange={(open) => {

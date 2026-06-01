@@ -118,6 +118,16 @@ async function getDb(): Promise<Database> {
         await db.execute("ALTER TABLE category ADD COLUMN color TEXT");
       }
 
+      const recordColumns = await db.select<TableInfoRow[]>(
+        "PRAGMA table_info(record)",
+      );
+
+      if (!recordColumns.some((column) => column.name === "category_id")) {
+        await db.execute(
+          "ALTER TABLE record ADD COLUMN category_id INTEGER",
+        );
+      }
+
       const defaultCategoryPlaceholders = DEFAULT_CATEGORIES.map(
         () => "(?, ?)",
       ).join(", ");
@@ -148,13 +158,14 @@ export async function getActiveRecords(): Promise<TimeRecord[]> {
       record.description,
       record.is_auto,
       record.process_config_id,
-      category.name AS category_name,
-      category.color AS category_color,
+      COALESCE(direct_cat.name, proc_cat.name) AS category_name,
+      COALESCE(direct_cat.color, proc_cat.color) AS category_color,
       process_config.executable_path AS process_executable_path,
       process_config.window_title AS process_window_title
     FROM record
     LEFT JOIN process_config ON process_config.id = record.process_config_id
-    LEFT JOIN category ON category.id = process_config.category_id
+    LEFT JOIN category AS proc_cat ON proc_cat.id = process_config.category_id
+    LEFT JOIN category AS direct_cat ON direct_cat.id = record.category_id
     WHERE record.end_time IS NULL
     ORDER BY record.start_time DESC`,
   );
@@ -223,15 +234,57 @@ export async function listRecords(): Promise<TimeRecord[]> {
       record.process_config_id,
       process_config.executable_path AS process_executable_path,
       process_config.window_title AS process_window_title,
-      category.name AS category_name,
-      category.color AS category_color
+      COALESCE(direct_cat.name, proc_cat.name) AS category_name,
+      COALESCE(direct_cat.color, proc_cat.color) AS category_color
     FROM record
     LEFT JOIN process_config ON process_config.id = record.process_config_id
-    LEFT JOIN category ON category.id = process_config.category_id
+    LEFT JOIN category AS proc_cat ON proc_cat.id = process_config.category_id
+    LEFT JOIN category AS direct_cat ON direct_cat.id = record.category_id
     ORDER BY record.start_time DESC`,
   );
 
   return rows.map(mapRecord);
+}
+
+export async function addManualRecord(
+  startTime: number,
+  endTime: number | null,
+  categoryId: number | null,
+  description: string,
+): Promise<TimeRecord> {
+  const db = await getDb();
+  const normalizedDescription = description.trim();
+
+  const result = await db.execute(
+    "INSERT INTO record (start_time, end_time, description, is_auto, category_id) VALUES (?, ?, ?, 0, ?)",
+    [startTime, endTime, normalizedDescription, categoryId],
+  );
+
+  const rows = await db.select<RecordRow[]>(
+    `SELECT
+      record.id,
+      record.start_time,
+      record.end_time,
+      record.description,
+      record.is_auto,
+      record.process_config_id,
+      process_config.executable_path AS process_executable_path,
+      process_config.window_title AS process_window_title,
+      COALESCE(direct_cat.name, proc_cat.name) AS category_name,
+      COALESCE(direct_cat.color, proc_cat.color) AS category_color
+    FROM record
+    LEFT JOIN process_config ON process_config.id = record.process_config_id
+    LEFT JOIN category AS proc_cat ON proc_cat.id = process_config.category_id
+    LEFT JOIN category AS direct_cat ON direct_cat.id = record.category_id
+    WHERE record.id = ?`,
+    [result.lastInsertId],
+  );
+
+  if (rows.length === 0) {
+    throw new Error("Failed to add record.");
+  }
+
+  return mapRecord(rows[0]);
 }
 
 export async function getProcessConfig(): Promise<ProcessConfig> {
