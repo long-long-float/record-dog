@@ -412,6 +412,11 @@ export async function deleteProcessConfig(
   ]);
 }
 
+export async function deleteRecord(recordId: number): Promise<void> {
+  const db = await getDb();
+  await db.execute("DELETE FROM record WHERE id = ?", [recordId]);
+}
+
 export async function listCategories(): Promise<Category[]> {
   const db = await getDb();
   const rows = await db.select<CategoryRow[]>(
