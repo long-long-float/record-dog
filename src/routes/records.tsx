@@ -1,3 +1,5 @@
+import { trace } from "@tauri-apps/plugin-log";
+import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   RecordTimeline,
@@ -45,12 +47,16 @@ import {
   DEFAULT_ACTIVE_START_HOUR,
   formatActiveHourLabel,
 } from "@/lib/active-hours";
-import { addManualRecord, deleteRecord, listCategories, listRecords } from "@/lib/db";
+import {
+  addManualRecord,
+  deleteRecord,
+  listCategories,
+  listRecords,
+} from "@/lib/db";
 import { getFilename } from "@/lib/get-filename";
 import { loadSettings } from "@/lib/settings";
 import { getTotalCoveredSeconds, type TimeRange } from "@/lib/time-ranges";
 import type { Category, TimeRecord } from "@/lib/types";
-import { X } from "lucide-react";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -153,6 +159,16 @@ type AddForm = {
   categoryId: string;
   description: string;
 };
+
+function parseDatetimeLocal(str: string): number {
+  const [datePart, timePart] = str.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hours, minutes] = timePart.split(":").map(Number);
+
+  return Math.floor(
+    new Date(year, month - 1, day, hours, minutes, 0).getTime() / 1000,
+  );
+}
 
 function toDatetimeLocal(timestamp: number): string {
   const date = new Date(timestamp * 1000);
@@ -283,10 +299,12 @@ export default function RecordsPage() {
       return;
     }
 
-    const startTime = Math.floor(new Date(addForm.startStr).getTime() / 1000);
+    trace(`Adding record: ${JSON.stringify(addForm)}`);
+
+    const startTime = parseDatetimeLocal(addForm.startStr);
     const endTime = addForm.endStr
-      ? Math.floor(new Date(addForm.endStr).getTime() / 1000)
-      : null;
+      ? parseDatetimeLocal(addForm.endStr)
+      : Math.floor(Date.now() / 1000);
 
     if (endTime !== null && endTime <= startTime) {
       setAddError("End time must be after start time.");
@@ -296,14 +314,19 @@ export default function RecordsPage() {
     try {
       setAddSubmitting(true);
       setAddError(null);
-      const categoryId = addForm.categoryId ? Number(addForm.categoryId) : null;
+      const categoryId =
+        addForm.categoryId && addForm.categoryId !== "none"
+          ? Number(addForm.categoryId)
+          : null;
       const record = await addManualRecord(
         startTime,
         endTime,
         categoryId,
         addForm.description,
       );
-      setRecords((prev) => [record, ...prev].sort((a, b) => b.startTime - a.startTime));
+      setRecords((prev) =>
+        [record, ...prev].sort((a, b) => b.startTime - a.startTime),
+      );
       setAddDialogOpen(false);
     } catch (e) {
       setAddError(e instanceof Error ? e.message : "Failed to add record.");
@@ -775,7 +798,7 @@ export default function RecordsPage() {
                   <SelectValue placeholder="None" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
                   {categories.map((cat) => (
                     <SelectItem key={cat.id} value={String(cat.id)}>
                       {cat.name}
@@ -798,9 +821,7 @@ export default function RecordsPage() {
                 }
               />
             </Field>
-            {addError && (
-              <p className="text-sm text-destructive">{addError}</p>
-            )}
+            {addError && <p className="text-sm text-destructive">{addError}</p>}
           </div>
           <DialogFooter>
             <Button
