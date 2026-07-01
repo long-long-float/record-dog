@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { trace } from "@tauri-apps/plugin-log";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -159,6 +160,60 @@ type AddForm = {
   categoryId: string;
   description: string;
 };
+
+function generateCsv(monthRecords: TimeRecord[]): string {
+  const BOM = "﻿";
+  const header = "作業日,開始時間,終了時間,作業時間";
+
+  const completed = monthRecords
+    .filter((r) => r.endTime !== null && r.endTime > r.startTime)
+    .sort((a, b) => a.startTime - b.startTime);
+
+  if (completed.length === 0) return BOM + header;
+
+  // 分単位で連続しているレコードをまとめる
+  const merged: Array<{ startTime: number; endTime: number }> = [];
+  let current = {
+    startTime: completed[0].startTime,
+    endTime: completed[0].endTime!,
+  };
+  for (let i = 1; i < completed.length; i++) {
+    const r = completed[i];
+    if (Math.floor(current.endTime / 60) >= Math.floor(r.startTime / 60)) {
+      current.endTime = Math.max(current.endTime, r.endTime!);
+    } else {
+      merged.push(current);
+      current = { startTime: r.startTime, endTime: r.endTime! };
+    }
+  }
+  merged.push(current);
+
+  const rows = merged
+    .filter(({ startTime, endTime }) => endTime - startTime > 15 * 60)
+    .map(({ startTime, endTime }) => {
+    const date = new Date(startTime * 1000);
+    const dateStr = `${date.getFullYear()}年${(date.getMonth() + 1).toString().padStart(2, "0")}月${date.getDate().toString().padStart(2, "0")}日`;
+    const start = formatTimestamp(startTime);
+    const end = formatTimestamp(endTime);
+    const durationSec = endTime - startTime;
+    const hours = Math.floor(durationSec / 3600);
+    const minutes = Math.floor((durationSec % 3600) / 60)
+      .toString()
+      .padStart(2, "0");
+    return `${dateStr},${start},${end},${hours}:${minutes}`;
+  });
+
+  const totalSec = merged
+    .filter(({ startTime, endTime }) => endTime - startTime > 15 * 60)
+    .reduce((sum, { startTime, endTime }) => sum + (endTime - startTime), 0);
+  const totalHours = Math.floor(totalSec / 3600);
+  const totalMinutes = Math.floor((totalSec % 3600) / 60)
+    .toString()
+    .padStart(2, "0");
+  const totalRow = `合計,,,${totalHours}:${totalMinutes}`;
+
+  return BOM + [header, ...rows, totalRow].join("\n");
+}
 
 function parseDatetimeLocal(str: string): number {
   const [datePart, timePart] = str.split("T");
@@ -553,12 +608,30 @@ export default function RecordsPage() {
     setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1));
   };
 
+  const handleExport = async () => {
+    const year = visibleMonth.getFullYear();
+    const month = visibleMonth.getMonth();
+    const monthStart = new Date(year, month, 1).getTime() / 1000;
+    const monthEnd = new Date(year, month + 1, 1).getTime() / 1000;
+    const monthRecords = records.filter(
+      (r) => r.startTime >= monthStart && r.startTime < monthEnd,
+    );
+    const csv = generateCsv(monthRecords);
+    const defaultName = `records_${year}_${(month + 1).toString().padStart(2, "0")}.csv`;
+    await invoke("export_csv", { content: csv, defaultName });
+  };
+
   return (
     <section className="space-y-6">
       <header className="space-y-1">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold">Records</h1>
-          <Button onClick={handleOpenAddDialog}>Add record</Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => void handleExport()}>
+              Export
+            </Button>
+            <Button onClick={handleOpenAddDialog}>Add record</Button>
+          </div>
         </div>
       </header>
 

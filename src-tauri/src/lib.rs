@@ -321,6 +321,21 @@ fn search_processes(query: &str) -> ProcessSearchResult {
 }
 
 #[tauri::command]
+async fn export_csv(content: String, default_name: String) -> Result<(), String> {
+    let handle = rfd::AsyncFileDialog::new()
+        .add_filter("CSV", &["csv"])
+        .set_file_name(&default_name)
+        .save_file()
+        .await;
+
+    if let Some(path) = handle {
+        std::fs::write(path.path(), content.as_bytes()).map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
 fn open_log_directory(app: tauri::AppHandle) -> Result<(), String> {
     let identifier = app.config().identifier.clone();
 
@@ -399,7 +414,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             detect_auto_punch_action,
             search_processes,
-            open_log_directory
+            open_log_directory,
+            export_csv
         ])
         .setup(|app| {
             log::info!(
