@@ -28,6 +28,7 @@ sysinfo = "0.37"
 tauri-plugin-process = "2"
 tauri-plugin-log = "2"
 log = "0.4.29"
+rfd = "0.15"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10.1"
