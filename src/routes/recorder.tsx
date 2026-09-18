@@ -227,6 +227,28 @@ export default function Recorder() {
     };
   }, []);
 
+  // Periodically reload active records so changes made outside the app (e.g. via MCP) are reflected.
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      void (async () => {
+        try {
+          const current = await getActiveRecords();
+          setActiveRecords((prev) =>
+            JSON.stringify(prev) === JSON.stringify(current) ? prev : current,
+          );
+        } catch (e) {
+          const message =
+            e instanceof Error ? e.message : "Failed to load active records.";
+          await error(message);
+        }
+      })();
+    }, 3000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, []);
+
   // Update elapsed time every second.
   useEffect(() => {
     if (!primaryActiveRecord) {

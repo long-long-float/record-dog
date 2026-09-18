@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { trace } from "@tauri-apps/plugin-log";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -320,6 +321,45 @@ export default function RecordsPage() {
 
     return () => {
       mounted = false;
+    };
+  }, []);
+
+  // Reload when the window regains focus so records added outside the app (e.g. via MCP) appear.
+  useEffect(() => {
+    let mounted = true;
+    let unlisten: (() => void) | undefined;
+
+    void getCurrentWindow()
+      .onFocusChanged(({ payload: focused }) => {
+        if (!focused) {
+          return;
+        }
+
+        listRecords()
+          .then((rows) => {
+            if (mounted) {
+              setRecords(rows);
+            }
+          })
+          .catch((e) => {
+            if (mounted) {
+              setError(
+                e instanceof Error ? e.message : "Failed to load records.",
+              );
+            }
+          });
+      })
+      .then((fn) => {
+        if (mounted) {
+          unlisten = fn;
+        } else {
+          fn();
+        }
+      });
+
+    return () => {
+      mounted = false;
+      unlisten?.();
     };
   }, []);
 

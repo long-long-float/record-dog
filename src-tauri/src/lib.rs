@@ -6,6 +6,8 @@ use sysinfo::{ProcessesToUpdate, System};
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 
+pub mod mcp;
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 struct AutoPunchDecision {
