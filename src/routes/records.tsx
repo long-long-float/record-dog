@@ -56,8 +56,9 @@ import {
 } from "@/lib/db";
 import { getFilename } from "@/lib/get-filename";
 import { loadSettings } from "@/lib/settings";
-import { getTotalCoveredSeconds, type TimeRange } from "@/lib/time-ranges";
+import { mergeWorkBlocks } from "@/lib/time-ranges";
 import type { Category, TimeRecord } from "@/lib/types";
+import { getWeekDays } from "@/lib/week";
 
 const DAY_IN_SECONDS = 24 * 60 * 60;
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -68,17 +69,12 @@ type DaySummary = {
   startTime: number;
   endTime: number;
   totalSeconds: number;
-  recordCount: number;
 };
 
 type CategorySummary = {
   categoryName: string;
   totalSeconds: number;
   recordCount: number;
-};
-
-type DaySummaryWithRanges = DaySummary & {
-  ranges: TimeRange[];
 };
 
 function startOfDay(date: Date): Date {
@@ -139,7 +135,6 @@ function createEmptyDaySummary(date: Date): DaySummary {
     startTime,
     endTime: startTime + DAY_IN_SECONDS,
     totalSeconds: 0,
-    recordCount: 0,
   };
 }
 
@@ -165,32 +160,15 @@ function generateCsv(monthRecords: TimeRecord[]): string {
   const BOM = "﻿";
   const header = "作業日,開始時間,終了時間,作業時間";
 
-  const completed = monthRecords
-    .filter((r) => r.endTime !== null && r.endTime > r.startTime)
-    .sort((a, b) => a.startTime - b.startTime);
+  const blocks = mergeWorkBlocks(
+    monthRecords
+      .filter((r) => r.endTime !== null)
+      .map((r) => ({ startTime: r.startTime, endTime: r.endTime as number })),
+  );
 
-  if (completed.length === 0) return BOM + header;
+  if (blocks.length === 0) return BOM + header;
 
-  // 分単位で連続しているレコードをまとめる
-  const merged: Array<{ startTime: number; endTime: number }> = [];
-  let current = {
-    startTime: completed[0].startTime,
-    endTime: completed[0].endTime!,
-  };
-  for (let i = 1; i < completed.length; i++) {
-    const r = completed[i];
-    if (Math.floor(current.endTime / 60) >= Math.floor(r.startTime / 60)) {
-      current.endTime = Math.max(current.endTime, r.endTime!);
-    } else {
-      merged.push(current);
-      current = { startTime: r.startTime, endTime: r.endTime! };
-    }
-  }
-  merged.push(current);
-
-  const rows = merged
-    .filter(({ startTime, endTime }) => endTime - startTime > 15 * 60)
-    .map(({ startTime, endTime }) => {
+  const rows = blocks.map(({ startTime, endTime }) => {
     const date = new Date(startTime * 1000);
     const dateStr = `${date.getFullYear()}年${(date.getMonth() + 1).toString().padStart(2, "0")}月${date.getDate().toString().padStart(2, "0")}日`;
     const start = formatTimestamp(startTime);
@@ -203,9 +181,10 @@ function generateCsv(monthRecords: TimeRecord[]): string {
     return `${dateStr},${start},${end},${hours}:${minutes}`;
   });
 
-  const totalSec = merged
-    .filter(({ startTime, endTime }) => endTime - startTime > 15 * 60)
-    .reduce((sum, { startTime, endTime }) => sum + (endTime - startTime), 0);
+  const totalSec = blocks.reduce(
+    (sum, { startTime, endTime }) => sum + (endTime - startTime),
+    0,
+  );
   const totalHours = Math.floor(totalSec / 3600);
   const totalMinutes = Math.floor((totalSec % 3600) / 60)
     .toString()
@@ -391,56 +370,33 @@ export default function RecordsPage() {
   };
 
   const daySummaryMap = useMemo(() => {
-    const map = new Map<string, DaySummaryWithRanges>();
+    const map = new Map<string, DaySummary>();
     const now = Math.floor(Date.now() / 1000);
+    const blocks = mergeWorkBlocks(
+      records.map((record) => ({
+        startTime: record.startTime,
+        endTime: record.endTime ?? now,
+      })),
+    );
 
-    for (const record of records) {
-      const recordEnd = record.endTime ?? now;
-
-      if (recordEnd <= record.startTime) {
-        continue;
-      }
-
-      let cursor = startOfDay(new Date(record.startTime * 1000));
-      const lastDate = startOfDay(new Date((recordEnd - 1) * 1000));
+    for (const block of blocks) {
+      let cursor = startOfDay(new Date(block.startTime * 1000));
+      const lastDate = startOfDay(new Date((block.endTime - 1) * 1000));
 
       while (cursor.getTime() <= lastDate.getTime()) {
-        const summary = createEmptyDaySummary(cursor);
-        const overlapStart = Math.max(record.startTime, summary.startTime);
-        const overlapEnd = Math.min(recordEnd, summary.endTime);
-        const overlap = Math.max(0, overlapEnd - overlapStart);
+        const key = getDateKey(cursor);
+        const summary = map.get(key) ?? createEmptyDaySummary(cursor);
+        const overlapStart = Math.max(block.startTime, summary.startTime);
+        const overlapEnd = Math.min(block.endTime, summary.endTime);
 
-        if (overlap > 0) {
-          const key = getDateKey(cursor);
-          const existing = map.get(key);
-          const range = { startTime: overlapStart, endTime: overlapEnd };
-
-          if (existing) {
-            existing.recordCount += 1;
-            existing.ranges.push(range);
-          } else {
-            map.set(key, {
-              ...summary,
-              totalSeconds: 0,
-              recordCount: 1,
-              ranges: [range],
-            });
-          }
-        }
+        summary.totalSeconds += Math.max(0, overlapEnd - overlapStart);
+        map.set(key, summary);
 
         cursor = addDays(cursor, 1);
       }
     }
 
-    return new Map<string, DaySummary>(
-      [...map.entries()].map(([key, { ranges, ...summary }]) => [
-        key,
-        {
-          ...summary,
-          totalSeconds: getTotalCoveredSeconds(ranges),
-        },
-      ]),
-    );
+    return map;
   }, [records]);
 
   const selectedDaySummary = useMemo<DaySummary>(() => {
@@ -448,6 +404,20 @@ export default function RecordsPage() {
       daySummaryMap.get(getDateKey(selectedDate)) ??
       createEmptyDaySummary(selectedDate)
     );
+  }, [daySummaryMap, selectedDate]);
+
+  const selectedWeekSummary = useMemo(() => {
+    const days = getWeekDays(selectedDate);
+
+    return {
+      startDate: days[0],
+      endDate: days[days.length - 1],
+      totalSeconds: days.reduce(
+        (sum, day) =>
+          sum + (daySummaryMap.get(getDateKey(day))?.totalSeconds ?? 0),
+        0,
+      ),
+    };
   }, [daySummaryMap, selectedDate]);
 
   const selectedDayActiveRange = useMemo(
@@ -718,6 +688,11 @@ export default function RecordsPage() {
               <p className="text-sm text-muted-foreground">
                 Total work time:{" "}
                 {formatDuration(selectedDaySummary.totalSeconds)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Week total ({formatDayLabel(selectedWeekSummary.startDate)} –{" "}
+                {formatDayLabel(selectedWeekSummary.endDate)}):{" "}
+                {formatDuration(selectedWeekSummary.totalSeconds)}
               </p>
             </header>
 
